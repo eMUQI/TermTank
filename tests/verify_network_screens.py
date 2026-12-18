@@ -41,12 +41,10 @@ def main():
 
         def record(state):
             capture(sim, folder, state)
-            if state == "A":
-                capture(sim, folder, "system")
 
         check_network(sim, index, record)
         check_console_controls(sim, index, record)
-        print(f"{name}: captured A–M and connected layout in {folder}")
+        print(f"{name}: captured network and console screens in {folder}")
 
 
 if __name__ == "__main__":

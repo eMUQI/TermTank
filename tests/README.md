@@ -10,7 +10,7 @@ python tests/test_web_console.py --browser
 python tests/test_web_console.py --base-url http://termtank.local/ --token TOKEN
 ```
 
-默认独立启动 Host 模拟器，通过 HTTP 验证页面、配对码复用、校时与控制台开关的独立性、断线、重启保留开关与令牌、撤销配对、设置、生物投放、互动和 WebSocket 缩略帧。在同一局域网使用 `--base-url http://termtank.local/` 验证设备名解析和实际网页入口。也可填设备的 IP 地址。传入浏览器已配对的令牌后，还会检查状态、设置和实时缩略帧。模拟器的控制台地址以 `/console/` 结尾。`--browser` 使用 Playwright 核对 390 和 1280 像素宽度的 W1–W4 与撤销配对状态。截图保存在 `sim/build/verification/<时间>/`。默认使用 Playwright 自带的 Chromium；本机未安装时设置 `TERMTANK_CHROME_CHANNEL=msedge` 或 `chrome` 改用已安装的浏览器。
+默认独立启动 Host 模拟器，通过 HTTP 验证页面、配对码复用、校时与控制台开关的独立性、断线、重启保留开关与令牌、撤销配对、设置、生物投放、互动和 WebSocket 缩略帧。在同一局域网使用 `--base-url http://termtank.local/` 验证设备名解析和实际网页入口。也可填设备的 IP 地址。传入浏览器已配对的令牌后，还会检查状态、设置和实时缩略帧。模拟器的控制台地址以 `/console/` 结尾。`--browser` 使用 Playwright 核对 390 和 1280 像素宽度的配对、配对错误、断线重连和撤销配对等状态。截图保存在 `sim/build/verification/<时间>/`。默认使用 Playwright 自带的 Chromium；本机未安装时设置 `TERMTANK_CHROME_CHANNEL=msedge` 或 `chrome` 改用已安装的浏览器。
 
 生物卡片的图案来自 `src/sys/console_specimens.png`，由模拟器调用设备的 `draw_specimen` 按 4 套主题渲染，构建时内联进网页。改动生物绘制或主题配色后重新生成，`--check` 只检查是否过期：
 

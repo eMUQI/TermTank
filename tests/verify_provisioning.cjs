@@ -43,7 +43,7 @@ async function verify() {
   try {
     await page.goto(origin + 'provision/');
     await page.getByRole('button', {name:/ChinaNet-7A2F/}).waitFor();
-    await capture('M1', '#networks');
+    await capture('networks', '#networks');
     assert.equal(await page.locator('.row').count(), 16);
     assert.equal(await page.getByText('Legacy-WEP').count(), 0);
     assert.equal(await page.getByText('Office-IoT',{exact:true}).count(), 1);
@@ -60,11 +60,11 @@ async function verify() {
     await page.locator('#reveal').click();
     assert.equal(await page.locator('#password').getAttribute('type'), 'text');
     await page.locator('#reveal').click();
-    await capture('M2', '#credential');
+    await capture('credential', '#credential');
     await page.locator('#connect').click();
-    await capture('M3', '#connecting');
+    await capture('connecting', '#connecting');
     await wait('#form-error');
-    await capture('M5', '#credential');
+    await capture('credential-error', '#credential');
     assert.equal(await page.locator('#password').inputValue(), 'wrongpass');
     assert.match(await page.locator('#form-error').textContent(), /密码错误/);
 
@@ -85,14 +85,14 @@ async function verify() {
 
     await action('menu');
     await page.locator('#offline').waitFor({timeout:37000});
-    await capture('M6', '#offline');
+    await capture('offline', '#offline');
     assert.equal(await page.locator('#views').evaluate(node => node.inert), true);
     await openPhone();
     await wait('#offline','hidden');
     await wait('#networks');
     await page.getByRole('button',{name:/Cafe_Guest/}).click();
     await wait('#connected');
-    await capture('M4', '#connected');
+    await capture('connected', '#connected');
     assert.equal(await page.locator('#host-address').textContent(),'termtank.local');
     assert.equal(await page.locator('#connected-ssid').textContent(),'Cafe_Guest');
     await page.locator('#copy').click();
@@ -113,7 +113,7 @@ async function verify() {
   }
 }
 
-verify().then(() => console.log('M1–M6, retry, cancel, reconnect, copy, finish and console restoration passed'), error => {
+verify().then(() => console.log('Phone provisioning states, retry, cancel, reconnect, copy, finish and console restoration passed'), error => {
   console.error(error);
   process.exitCode = 1;
 });

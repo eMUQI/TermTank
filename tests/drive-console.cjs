@@ -144,7 +144,7 @@ async function drive(url, output) {
 
       await page.goto(base.href, { waitUntil: 'domcontentloaded' });
       await locate('#pairing').waitFor();
-      await screenshot('W1');
+      await screenshot('pairing');
       await locate('#pair-start').click();
       const boxes = locate('#pair-digits input');
       await boxes.first().waitFor();
@@ -153,11 +153,11 @@ async function drive(url, output) {
       const wrong = String((requested.pair_code + 1) % 10000).padStart(4, '0');
       for (let i = 0; i < 3; ++i) await boxes.nth(i).fill(wrong[i]);
       assert.match(await locate('#pair-time').textContent(), /\d+ 秒后失效/);
-      await screenshot('W2');
+      await screenshot('pairing-code');
       await boxes.nth(3).fill(wrong[3]);
       await locate('#pair-error').filter({ hasText: '配对码无效' }).waitFor();
       assert.equal(await locate('#pair-digits[data-error]').count(), 1);
-      await screenshot('W3');
+      await screenshot('pairing-error');
 
       await locate('#pair-start').click();
       await boxes.first().waitFor({ state: 'visible' });
@@ -230,7 +230,7 @@ async function drive(url, output) {
       assert.ok(disabled.network_online && !disabled.console_online);
       await locate('#connection-banner').waitFor();
       assert.ok(await locate('#brightness').isDisabled());
-      await screenshot('W4');
+      await screenshot('disconnected');
       assert.ok((await simAction('toggle_console')).console_online);
       await locate('#connection-banner').waitFor({ state: 'hidden' });
       assert.ok(await locate('#brightness').isEnabled());
@@ -290,7 +290,7 @@ async function drive(url, output) {
         }
       }
       await locate('#pair-revoked').waitFor();
-      await screenshot('W1-revoked');
+      await screenshot('pairing-revoked');
       assert.ok(!(await simAction('menu')).menu_open);
       assert.deepEqual(errors, []);
       await page.close();

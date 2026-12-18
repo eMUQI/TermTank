@@ -8,7 +8,7 @@ from verify_network_screens import BOARDS, capture
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Capture P0–P6 on the three panel shapes.')
+    parser = argparse.ArgumentParser(description='Capture phone provisioning screens on the three panel shapes.')
     parser.add_argument('--output', type=Path, default=run.SIM_DIR / 'build/verification' /
                         datetime.now().strftime('%Y%m%d-%H%M%S'))
     options = parser.parse_args()
@@ -23,7 +23,7 @@ def main():
             capture(sim, options.output / board["label"], state)
 
         check_phone_provision(sim, board["index"], record)
-        print(f'{board["label"]}: P0–P6 captured and exit actions passed')
+        print(f'{board["label"]}: phone provisioning screens captured and exit actions passed')
 
 
 if __name__ == '__main__':

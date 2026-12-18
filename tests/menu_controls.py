@@ -118,16 +118,16 @@ def check_phone_provision(sim, board, capture=lambda _: None):
     sim.tap("menu.tab.system")
     sim.tap("system.network")
     sim.tick(frames=7, dt_us=125_000)
-    capture("P0")
+    capture("network-list")
     sim.tap("network.phone_setup")
     sim.tick()
     assert sim.network().page == PHONE and state()["prov_state"] == 2
-    capture("P1")
+    capture("join-qr")
     check_qr_details(sim, 29, 4)
     sim.lib.sim_provision_event(1)
     sim.tick()
     assert state()["prov_state"] == 3 and state()["prov_phones"] == 1
-    capture("P2")
+    capture("portal-qr")
     check_qr_details(sim, 25, 5)
     sim.lib.sim_provision_event(2)
     sim.tick()
@@ -137,17 +137,17 @@ def check_phone_provision(sim, board, capture=lambda _: None):
     connect("Office-IoT", "1234567", 400)
     connect("ChinaNet-7A2F", "wrongpass")
     assert state()["prov_state"] == 4
-    capture("P3")
+    capture("connecting")
     sim.tap("phone.action")
     assert state()["prov_busy"] and state()["prov_state"] == 3
     connect("ChinaNet-7A2F", "wrongpass")
     sim.tick(frames=27, dt_us=125_000)
     assert state()["prov_state"] == 6 and not sim.network().ssid
-    capture("P5")
+    capture("failed")
     connect("ChinaNet-7A2F", "aaaaaaaa")
     sim.tick(frames=27, dt_us=125_000)
     assert state()["prov_state"] == 5 and not sim.network().console_online
-    capture("P4")
+    capture("connected")
     sim.tick(frames=121, dt_us=125_000)
     assert state()["prov_state"] == 5 and not state()["prov_busy"]
     assert sim.network().online and sim.network().ssid == b"ChinaNet-7A2F"
@@ -159,7 +159,7 @@ def check_phone_provision(sim, board, capture=lambda _: None):
     sim.lib.sim_provision_event(3)
     sim.tick()
     assert state()["prov_state"] == 8 and state()["prov_reason"] == 2 and not state()["prov_busy"]
-    capture("P6")
+    capture("timed-out")
     sim.tap("phone.restart")
     sim.tick()
     assert state()["prov_state"] == 2 and state()["prov_busy"]
@@ -294,22 +294,22 @@ def check_network(sim, board, capture=lambda _: None):
     sim.open_menu()
     sim.tap("menu.tab.system")
     assert net().status == NO_NETWORK and not net().ssid
-    capture("A")
+    capture("system")
     sim.tap("system.clock")
-    capture("D")
+    capture("clock")
     sim.tap("clock.time_sync")
     if "network.open" in sim.controls():
         assert net().scan != SCANNING
         sim.tap("network.open")
     sim.lib.sim_network_event(1)
     assert net().page == LIST and net().scan == SCANNING
-    capture("B")
+    capture("scanning")
     if "network.refresh" in sim.controls():
         sim.tap("network.refresh", allow_disabled=True)
     assert net().scan == SCANNING
     settle()
     assert net().scan == SCAN_READY and net().access_points == 0
-    capture("C")
+    capture("no-results")
     sim.tap("network.rescan")
     assert net().scan == SCANNING
     sim.lib.sim_network_event(0)
@@ -328,7 +328,7 @@ def check_network(sim, board, capture=lambda _: None):
     sim.tap("keyboard.connect", allow_disabled=True)
     assert net().page == KEYBOARD and not net().ssid, "Empty SSID was accepted"
     type_keys(sim, "Hidden-Lab")
-    capture("E")
+    capture("manual-keyboard")
     sim.tap("keyboard.back")
     sim.tap("network.row.2")
     assert net().page == KEYBOARD, "Secured network did not open the password form"
@@ -346,13 +346,13 @@ def check_network(sim, board, capture=lambda _: None):
     assert sim.crop(*sim.region("keyboard.password_text")) == masked
     sim.tap("keyboard.connect")
     assert net().page == LIST and net().status == CONNECTING
-    capture("G")
+    capture("connecting")
     sim.tap("network.manual", allow_disabled=True)
     assert net().page == LIST
     settle()
     assert net().status == BAD_PASSWORD and net().page == KEYBOARD
     assert sim.crop(*sim.region("keyboard.password_text")) == masked, "Password discarded on authentication failure"
-    capture("F")
+    capture("password-error")
     sim.tap("keyboard.delete")
     sim.tap("keyboard.connect", allow_disabled=True)
     assert net().page == KEYBOARD, "Short password was submitted"
@@ -369,7 +369,7 @@ def check_network(sim, board, capture=lambda _: None):
     settle()
     assert net().page == WELCOME and net().ssid == b"ChinaNet-7A2F" and net().online
     assert net().access_points == 15 and not net().ntp, "Connection changed NTP or left the connected AP in the list"
-    capture("H")
+    capture("welcome")
     sim.tap("network.confirm")
     assert net().page == LIST
     sim.tap("network.back")
@@ -386,7 +386,7 @@ def check_network(sim, board, capture=lambda _: None):
     sim.lib.sim_network_event(2)
     settle()
     assert net().page == LIST and net().status == NOT_FOUND and net().ssid == b"ChinaNet-7A2F"
-    capture("I")
+    capture("not-found")
     sim.tap("network.retry")
     assert net().status == CONNECTING
     sim.lib.sim_network_event(3)
@@ -394,7 +394,7 @@ def check_network(sim, board, capture=lambda _: None):
     assert net().online
     sim.tap("network.forget")
     assert net().page == FORGET
-    capture("J")
+    capture("forget")
     sim.tap("network.cancel")
     assert net().page == LIST and net().online
     sim.tap("network.forget")
@@ -444,14 +444,14 @@ def check_console_controls(sim, board, capture=lambda _: None):
     capture("online")
     sim.tap("network.console")
     assert sim.network().page == CONSOLE and sim.network().console_enabled
-    capture("K")
+    capture("console-enabled")
     sim.tap("network.console_toggle")
     meta = sim.network()
     assert not meta.console_enabled and not meta.console_online and meta.online
-    capture("L")
+    capture("console-disabled")
     sim.tap("network.console_clear")
     assert sim.network().page == CLEAR_PAIRING
-    capture("M")
+    capture("console-clear")
     sim.tap("network.cancel")
     assert sim.network().page == CONSOLE
     sim.tap("network.console_clear")

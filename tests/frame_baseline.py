@@ -17,10 +17,6 @@ SEED = 2945 * 1440 + 11 * 60 + 23
 FILL_SEED = 7109
 PROVISION_STARTING = 1
 LEGACY_SLUGS = ("amoled_2.16", "amoled_1.75c", "lcd_3.49")
-PHONE_STATES = {
-    "P0": "network-list", "P1": "join-qr", "P2": "portal-qr", "P3": "connecting",
-    "P4": "connected", "P5": "failed", "P6": "timed-out",
-}
 
 
 class BaselineSimulator(HostSimulator):
@@ -312,7 +308,7 @@ def capture_board(sim, board, output, hashes_only):
         capture_prism(sim, board, capture)
         capture_menu(sim, board, capture)
         capture_network(sim, board, capture)
-        check_phone_provision(sim, board, lambda state: capture(f"phone-{PHONE_STATES[state]}"))
+        check_phone_provision(sim, board, lambda state: capture(f"phone-{state}"))
         capture_phone_starting(sim, board, capture)
     return {"width": width, "height": height, "themes": board_frames}
 
