@@ -1,0 +1,33 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "esp_err.h"
+#include "nvs.h"
+
+#include "core/ecosystem.h"
+#include "core/features.h"
+#include "core/settings.h"
+#include "sys/console_tokens.h"
+
+namespace tt {
+
+class Storage {
+public:
+    esp_err_t init();
+    esp_err_t load(const BoardProfile& profile, const Features& features, Settings& settings, EcosystemSave& ecosystem);
+    esp_err_t save(const Settings& settings, const EcosystemSave& ecosystem) const;
+    ConsoleTokens load_console_tokens() const;
+    esp_err_t save_console_tokens(const ConsoleTokens& tokens) const;
+    bool load_console_enabled() const;
+    esp_err_t save_console_enabled(bool enabled) const;
+    bool loaded_legacy() const { return loaded_legacy_; }
+
+private:
+    nvs_handle_t handle_{};
+    bool writes_allowed_{};
+    bool loaded_legacy_{};
+};
+
+}

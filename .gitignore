@@ -1,0 +1,11 @@
+/build/
+/build_*/
+/.vscode/settings.json
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+/sim/build/
+*.dylib
+*.so
+__pycache__/
+.DS_Store
