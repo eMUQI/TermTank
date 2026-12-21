@@ -28,24 +28,12 @@ if ($LASTEXITCODE -ne 0) { throw "读取分区表失败" }
 Get-FileHash current-partitions.bin -Algorithm SHA256
 ```
 
-将摘要与清单中对应板型的下列字段比较。**如果两项都不匹配，请停止写入，先核对设备现有分区布局。**
+将摘要与清单中对应板型的 `usb_update.requires_partition_table.sha256` 比较。**如果不匹配，请停止写入，先核对设备现有分区布局。**
 
-### 双槽分区表
-
-摘要匹配 `usb_update.requires_partition_table.sha256` 时，将 `usb_update.ota_data.file` 写入 `0x10000`，将 `usb_update.app.file` 写入 `0x20000`。
+确认匹配后，将 `usb_update.ota_data.file` 写入 `0x10000`，将 `usb_update.app.file` 写入 `0x20000`。
 
 ```powershell
 python -m esptool --chip esp32s3 --port COMx write-flash 0x10000 termtank_v1.0.0_ota_data_initial.bin 0x20000 termtank_v1.0.0_amoled_2.16_app.bin
-```
-
-### 1 MiB 单槽分区表
-
-摘要匹配 `partition_upgrade.requires_partition_table.sha256` 时，先备份从 `0x0` 开始的 `0x120000` 字节，再在同一次写入中更新分区表、`otadata` 和应用镜像。请妥善保管包含设备存档和网络配置的备份文件。
-
-```powershell
-python -m esptool --chip esp32s3 --port COMx read-flash 0x0 0x120000 termtank-before.bin
-if ($LASTEXITCODE -ne 0) { throw "Flash 备份失败" }
-python -m esptool --chip esp32s3 --port COMx write-flash 0x8000 termtank_v1.0.0_partitions.bin 0x10000 termtank_v1.0.0_ota_data_initial.bin 0x20000 termtank_v1.0.0_amoled_2.16_app.bin
 ```
 
 ## 分区布局

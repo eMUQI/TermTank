@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 CHIP = "esp32s3"
 PARTITION_TABLE_OFFSET = 0x8000
 PARTITION_TABLE_SIZE = 0xC00
-LEGACY_PARTITION_TABLE_SHA256 = "7f00b6c042a89b15b0cac534f82ed988caf29278ff5700b0c511eb1b5bb7c820"
 NVS_OFFSET = 0x9000
 NVS_SIZE = 0x6000
 OTA_DATA_OFFSET = 0x10000
@@ -218,7 +217,7 @@ def build_package(idf_path, version, selected_board, registered_boards):
         output = output.parent / selected_board / f"termtank_v{version}_{selected_board}_release.zip"
     output.parent.mkdir(parents=True, exist_ok=True)
     manifest = {"version": version, "chip": CHIP, "boards": {}}
-    partition_table = None
+    partition_sha256 = None
     with tempfile.TemporaryDirectory(dir=output.parent) as temp_dir:
         staged = Path(temp_dir)
         with ZipFile(staged / output.name, "w", compression=ZIP_DEFLATED) as package:
@@ -235,16 +234,13 @@ def build_package(idf_path, version, selected_board, registered_boards):
                 if manifest["esp_idf"] != description["git_revision"] or compiler != description["c_compiler"]:
                     raise ValueError(f"{board}: Build used a different ESP-IDF or compiler")
 
-                if partition_table is None:
-                    partition_table = write_firmware(
-                        package, f"termtank_v{version}_partitions.bin",
-                        components[PARTITION_TABLE_OFFSET], PARTITION_TABLE_OFFSET,
-                    )
+                if partition_sha256 is None:
+                    partition_sha256 = layout["sha256"]
                     ota_data = write_firmware(
                         package, f"termtank_v{version}_ota_data_initial.bin",
                         components[OTA_DATA_OFFSET], OTA_DATA_OFFSET,
                     )
-                if partition_table["sha256"] != layout["sha256"]:
+                if partition_sha256 != layout["sha256"]:
                     raise ValueError(f"{board}: Partition table differs between boards")
 
                 prefix = f"termtank_v{version}_{board}"
@@ -262,14 +258,6 @@ def build_package(idf_path, version, selected_board, registered_boards):
                         "app": app,
                         "ota_data": ota_data,
                     },
-                    "partition_upgrade": {
-                        "requires_partition_table": {
-                            "offset": layout["offset"],
-                            "size": layout["size"],
-                            "sha256": LEGACY_PARTITION_TABLE_SHA256,
-                        },
-                        "partition_table": partition_table,
-                    },
                 }
             package.write(ROOT / "LICENSE", "LICENSE")
             write_notices(package, idf_path, compiler, version)
@@ -280,7 +268,7 @@ def build_package(idf_path, version, selected_board, registered_boards):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Build verified TermTank images for installation, USB updates, and partition upgrades."
+        description="Build verified TermTank images for installation and USB updates."
     )
     try:
         registered_boards = release_boards()
