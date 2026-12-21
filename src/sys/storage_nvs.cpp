@@ -103,6 +103,10 @@ constexpr uint8_t sonar_off = 8;
 constexpr uint8_t clock_on = 16;
 constexpr uint8_t ntp_on = 32;
 constexpr uint8_t smart_night_off = 64;
+// The v6 header stores whole half-hours. Bit 7 adds 15 minutes to the signed base.
+constexpr uint8_t extra_quarter_hour = 128;
+constexpr char language_key[] = "language";
+constexpr char language_done_key[] = "language_done";
 
 template <typename State>
 EcosystemSave migrate(const State& previous)
@@ -198,7 +202,10 @@ esp_err_t load_snapshot(nvs_handle_t handle, const char* key, const BoardProfile
     if (header.version >= 2) {
         restored.clock_enabled = (header.flags & clock_on) != 0;
         restored.ntp_enabled = (header.flags & ntp_on) != 0;
-        restored.utc_half_hours = header.utc_half_hours;
+        restored.utc_offset_minutes = header.utc_half_hours * 30;
+        if (header.version >= 6 && (header.flags & extra_quarter_hour) && header.utc_half_hours < 28) {
+            restored.utc_offset_minutes += 15;
+        }
         restored.clock_minutes = header.clock_minutes;
     }
     settings = restored;
@@ -263,8 +270,48 @@ esp_err_t Storage::load(const BoardProfile& profile, const Features& features, S
     if (result == ESP_OK && !features.prism) {
         settings.prism_enabled = false;
     }
+    uint8_t language{};
+    size = sizeof(language);
+    if (nvs_get_blob(handle_, language_key, &language, &size) == ESP_OK && size == sizeof(language) &&
+        language == static_cast<uint8_t>(Language::English)) {
+        settings.language = Language::English;
+    }
     writes_allowed_ = result == ESP_OK || result == ESP_ERR_NVS_NOT_FOUND;
     return result;
+}
+
+bool Storage::needs_language_setup() const
+{
+    uint8_t done{};
+    size_t size = sizeof(done);
+    return !handle_ || nvs_get_blob(handle_, language_done_key, &done, &size) != ESP_OK ||
+           size != sizeof(done) || done != 1;
+}
+
+esp_err_t Storage::save_language(Language language) const
+{
+    const auto value = static_cast<uint8_t>(language);
+    uint8_t stored{};
+    size_t size = sizeof(stored);
+    if (nvs_get_blob(handle_, language_key, &stored, &size) == ESP_OK && size == sizeof(stored) && stored == value) {
+        return ESP_OK;
+    }
+    const auto result = nvs_set_blob(handle_, language_key, &value, sizeof(value));
+    return result == ESP_OK ? nvs_commit(handle_) : result;
+}
+
+esp_err_t Storage::complete_language_setup(Language language) const
+{
+    if (!handle_) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    // A power loss between commits must leave the language picker available on the next boot.
+    if (const auto result = save_language(language); result != ESP_OK) {
+        return result;
+    }
+    constexpr uint8_t done = 1;
+    const auto result = nvs_set_blob(handle_, language_done_key, &done, sizeof(done));
+    return result == ESP_OK ? nvs_commit(handle_) : result;
 }
 
 ConsoleTokens Storage::load_console_tokens() const
@@ -307,7 +354,9 @@ esp_err_t Storage::save(const Settings& settings, const EcosystemSave& ecosystem
     auto& header = data.header;
     header.theme = settings.theme;
     header.prism_scale = settings.prism_viewport_scale;
-    header.utc_half_hours = settings.utc_half_hours;
+    const auto minutes = settings.utc_offset_minutes;
+    const bool quarter = minutes % 30 != 0;
+    header.utc_half_hours = static_cast<int8_t>((minutes - (quarter ? 15 : 0)) / 30);
     header.clock_minutes = settings.clock_minutes;
     header.flags = (settings.prism_enabled ? enabled : 0) |
                    (settings.prism_mirror_h ? horizontal : 0) |
@@ -315,10 +364,14 @@ esp_err_t Storage::save(const Settings& settings, const EcosystemSave& ecosystem
                    (settings.sonar_visible ? 0 : sonar_off) |
                    (settings.clock_enabled ? clock_on : 0) |
                    (settings.ntp_enabled ? ntp_on : 0) |
-                   (settings.smart_night ? 0 : smart_night_off);
+                   (settings.smart_night ? 0 : smart_night_off) |
+                   (quarter ? extra_quarter_hour : 0);
     data.brightness_level = settings.brightness_level;
     data.prism_brightness_level = settings.prism_brightness_level;
     data.ecosystem = ecosystem;
+    if (const auto result = save_language(settings.language); result != ESP_OK) {
+        return result;
+    }
     const esp_err_t result = nvs_set_blob(handle_, save_key, &data, sizeof(data));
     return result == ESP_OK ? nvs_commit(handle_) : result;
 }

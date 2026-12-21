@@ -22,6 +22,8 @@ MINIMUM_MM = {
     "scape.weed": 6.11,
     "scape.theme": 5.73,
     "scape.themes": 5.92,
+    "system.language": 3.9,
+    "language": 6.0,
     "system.network": 5.16,
     "system.clock": 6.83,
     "system.prism": 6.83,
@@ -135,7 +137,8 @@ def signature(controls):
 
 
 class GeometryAudit:
-    def __init__(self):
+    def __init__(self, check_label_width=False):
+        self.check_label_width = check_label_width
         self.pages = set()
         self.checked = {}
         self.warnings = {}
@@ -166,7 +169,7 @@ class GeometryAudit:
                 assert intersect(bounds, panel) == bounds, (
                     board["slug"], "text outside framebuffer", item["label"], bounds
                 )
-                if board["layout"] == COMPACT_SQUARE:
+                if self.check_label_width or board["layout"] == COMPACT_SQUARE:
                     label_area = rect(item["hit"])
                     assert label_area[0] <= bounds[0] <= bounds[2] <= label_area[2], (
                         board["slug"], "text exceeds its layout width", item["label"], bounds, label_area

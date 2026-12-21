@@ -429,9 +429,10 @@ void slash(Canvas& canvas, const AquariumInteraction& interaction, uint16_t colo
 }
 
 void prism_notice(Canvas& canvas, const BoardProfile& profile, int w, int h, const ThemePalette& theme,
-                  bool prism, float remaining_seconds)
+                  bool prism, float remaining_seconds, Translation tr)
 {
-    const std::string_view message = prism ? "棱镜模式 · 再长按 1 秒退出" : "已退出棱镜模式";
+    const std::string_view message = prism ? tr("棱镜模式 · 再长按 1 秒退出", "Prism · Hold 1s to exit")
+                                           : tr("已退出棱镜模式", "Prism off");
     const auto face = profile.ui.compact ? FontFace::UiSmall : FontFace::UiLarge;
     const Pixels size = Canvas::measure(message, face);
     const int padding_x = profile.ui.compact ? 12 : 20;
@@ -479,14 +480,14 @@ unsigned unset_clock_alpha(const Ecosystem& ecosystem, ClockSyncState state)
     return opacity(0.38f + 0.24f * breath);
 }
 
-std::string_view unset_clock_status(ClockSyncState state)
+std::string_view unset_clock_status(ClockSyncState state, Translation tr)
 {
     switch (state) {
-    case ClockSyncState::Syncing: return "校时中";
-    case ClockSyncState::Failed: return "校时失败 · 点此调时";
-    case ClockSyncState::Idle: return "未校时 · 点此调时";
+    case ClockSyncState::Syncing: return tr("校时中", "Syncing...");
+    case ClockSyncState::Failed: return tr("校时失败 · 点此调时", "Sync failed · Tap to set");
+    case ClockSyncState::Idle: return tr("未校时 · 点此调时", "Tap to set the time");
     }
-    return "未校时 · 点此调时";
+    return tr("未校时 · 点此调时", "Tap to set the time");
 }
 
 int clock_digits_y(const BoardProfile& profile, PixelRect viewport)
@@ -546,7 +547,7 @@ void prism_clock(Canvas& canvas, const BoardProfile& profile, PixelRect viewport
 }
 
 void clock_overlay(Canvas& canvas, const BoardProfile& profile, int w, int h, const Ecosystem& ecosystem,
-                   const ThemePalette& theme, const ClockDisplay& clock)
+                   const ThemePalette& theme, const ClockDisplay& clock, Translation tr)
 {
     const auto drift = pixel_shift(ecosystem, profile, clock_drift);
     const auto shift = drift.origin;
@@ -566,7 +567,7 @@ void clock_overlay(Canvas& canvas, const BoardProfile& profile, int w, int h, co
         const auto label_face = wide || small_square ? FontFace::UiSmall : FontFace::UiLarge;
         const unsigned label_alpha = clock.sync_state == ClockSyncState::Syncing ? alpha
                                    : clock.sync_state == ClockSyncState::Failed ? 150u : 135u;
-        canvas.centered(x, summary_y, unset_clock_status(clock.sync_state), label_face, theme.clock_color,
+        canvas.centered(x, summary_y, unset_clock_status(clock.sync_state, tr), label_face, theme.clock_color,
                         label_alpha, false, drift.fraction);
         return;
     }
@@ -585,17 +586,17 @@ void clock_overlay(Canvas& canvas, const BoardProfile& profile, int w, int h, co
     char summary[40];
     switch (item) {
     case 0:
-        std::snprintf(summary, sizeof(summary), "陪伴第 %u 天", ecosystem.running_seconds() / 86400 + 1);
+        std::snprintf(summary, sizeof(summary), tr("陪伴第 %u 天", "Day %u"), ecosystem.running_seconds() / 86400 + 1);
         break;
     case 1:
-        std::snprintf(summary, sizeof(summary), "今日进食 %lu", static_cast<unsigned long>(ecosystem.today_feed_count()));
+        std::snprintf(summary, sizeof(summary), tr("今日进食 %lu", "Meals today %lu"), static_cast<unsigned long>(ecosystem.today_feed_count()));
         break;
     default:
         unsigned unlocked = 0;
         for (const auto& species : TT_SPECIES) {
             unlocked += ecosystem.unlocked(species.id);
         }
-        std::snprintf(summary, sizeof(summary), "图鉴 %u / %u", unlocked, static_cast<unsigned>(SPECIES_COUNT));
+        std::snprintf(summary, sizeof(summary), tr("图鉴 %u / %u", "Species %u / %u"), unlocked, static_cast<unsigned>(SPECIES_COUNT));
         break;
     }
     canvas.centered(x, summary_y, summary, FontFace::SceneSmall, theme.clock_color, alpha, false, drift.fraction);
@@ -721,7 +722,7 @@ void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& 
         }
         if (!interaction.menu_open) {
             if (clock) {
-                clock_overlay(canvas, profile, w, h, ecosystem, theme, *clock);
+                clock_overlay(canvas, profile, w, h, ecosystem, theme, *clock, {settings.language});
             }
             hud(canvas, profile, w, h, ecosystem, theme, interaction.hud_opacity, shift, static_cast<bool>(clock));
         }
@@ -731,7 +732,7 @@ void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& 
     }
     if (!interaction.menu_open && interaction.prism_notice_until > interaction.time) {
         const float remaining = static_cast<float>(interaction.prism_notice_until - interaction.time) * 1.e-6f;
-        prism_notice(canvas, profile, w, h, theme, prism, remaining);
+        prism_notice(canvas, profile, w, h, theme, prism, remaining, {settings.language});
     }
     if (!interaction.menu_open && interaction.companion_error_until > interaction.time) {
         const float remaining = static_cast<float>(interaction.companion_error_until - interaction.time) * 1.e-6f;

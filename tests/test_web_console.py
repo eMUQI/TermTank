@@ -147,6 +147,8 @@ def check_pairing(base):
 def check_settings(base, token):
     before = request(base, "api/settings", token=token)
     values = {
+        "language": 1,
+        "utc_offset_minutes": -225,
         "theme": (before["theme"] + 1) % 4,
         "brightness_level": (before["brightness_level"] + 1) % 4,
         "prism_brightness_level": (before["prism_brightness_level"] + 1) % 3,
@@ -160,6 +162,8 @@ def check_settings(base, token):
     for name, value in values.items():
         request(base, "api/settings", "POST", {name: value}, token=token)
         assert request(base, "api/settings", token=token)[name] == value, name
+    for patch in ({"language": 2}, {"utc_offset_minutes": -1}, {"utc_offset_minutes": 855}):
+        request(base, "api/settings", "POST", patch, expected=400, token=token)
     for scale in (65, 105, 81):
         request(base, "api/settings", "POST", {"prism_viewport_scale": scale, "theme": 0},
                 expected=400, token=token)
@@ -427,6 +431,7 @@ def check_simulator():
     with tempfile.TemporaryDirectory(prefix="console-") as temp:
         save_dir = Path(temp)
         with simulator(save_dir) as base:
+            touch(base, "language.zh")
             token = check_pairing(base)
             check_status(base, token)
             values = check_settings(base, token)

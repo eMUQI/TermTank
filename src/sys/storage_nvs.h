@@ -22,9 +22,13 @@ public:
     esp_err_t save_console_tokens(const ConsoleTokens& tokens) const;
     bool load_console_enabled() const;
     esp_err_t save_console_enabled(bool enabled) const;
+    bool needs_language_setup() const;
+    esp_err_t complete_language_setup(Language language) const;
     bool loaded_legacy() const { return loaded_legacy_; }
 
 private:
+    esp_err_t save_language(Language language) const;
+
     nvs_handle_t handle_{};
     bool writes_allowed_{};
     bool loaded_legacy_{};

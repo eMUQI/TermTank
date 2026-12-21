@@ -118,7 +118,7 @@ async function drive(url, output) {
   const actions = [];
   try {
     for (const width of [390, 1280]) {
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const page = await browser.newPage({ locale: 'zh-CN', viewport: { width, height: 900 } });
       const frames = trackPreview(page, base);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));

@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080c10">
-<title>TermTank 手机配网</title>
+<title data-en="TermTank Wi-Fi Setup">TermTank 手机配网</title>
 <style>
 :root{color-scheme:dark;--bg:#080c10;--panel:#101820;--line:#24343e;--fg:#e8eef0;--soft:#a9bcc2;--muted:#78929b;--mint:#00f5d4;--yellow:#f4bf5f;--red:#ff8580;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
@@ -72,55 +72,59 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:4px}
 .check{width:40px;height:40px;font-size:21px}
 .countdown{text-align:center;color:var(--soft);font-size:13px}
 @media(max-width:340px){.content{padding-inline:10px}.panel{padding:13px}.brand{font-size:14px}.host{font-size:10px}}
+#page-language { padding: 6px 10px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: 14px system-ui; cursor: pointer; }
+header { flex-wrap: wrap; }
+.host { order: 1; width: 100%; }
 </style>
 <header>
   <span class="brand">&gt;&lt;((°&gt; TermTank</span>
-  <span class="host" id="host">鱼缸热点</span>
+  <span class="host" id="host" data-en="Tank hotspot">鱼缸热点</span>
+  <button id="page-language" type="button" aria-label="网页语言" data-aria-en="Page language">English</button>
 </header>
 <main class="content">
-  <aside class="banner" id="offline" role="status" hidden><span aria-hidden="true">⚠</span><div><strong>和鱼缸的热点断开了</strong><p>在鱼缸上打开「系统 › 网络 › 手机配网」，用相机再扫一次屏幕上的二维码。</p></div></aside>
+  <aside class="banner" id="offline" role="status" hidden><span aria-hidden="true">⚠</span><div><strong data-en="Disconnected from the hotspot">和鱼缸的热点断开了</strong><p data-en="On your tank, open System › Wi-Fi › Phone setup and scan the QR code again.">在鱼缸上打开「系统 › 网络 › 手机配网」，用相机再扫一次屏幕上的二维码。</p></div></aside>
   <div id="views">
     <section class="flow" id="networks">
-      <div class="panel"><h1>给鱼缸连上 Wi-Fi</h1><p>选家里的网络并输入密码。鱼缸只支持 2.4 GHz，5 GHz 网络不会出现在这里。</p></div>
-      <div class="list-title"><span id="list-title">附近网络 · 仅 2.4 GHz</span><button class="link" id="refresh" type="button">↻ 刷新</button></div>
+      <div class="panel"><h1 data-en="Connect your tank to Wi-Fi">给鱼缸连上 Wi-Fi</h1><p data-en="Choose a network and enter its password. TermTank only supports 2.4 GHz, so 5 GHz networks won't appear here.">选家里的网络并输入密码。鱼缸只支持 2.4 GHz，5 GHz 网络不会出现在这里。</p></div>
+      <div class="list-title"><span id="list-title" data-en="Nearby networks · 2.4 GHz only">附近网络 · 仅 2.4 GHz</span><button class="link" id="refresh" type="button" data-en="↻ Refresh">↻ 刷新</button></div>
       <div id="rows"></div>
       <p class="error" id="list-error" role="alert" hidden></p>
-      <button class="ghost" id="manual" type="button">手动输入网络名 ›</button>
+      <button class="ghost" id="manual" type="button" data-en="Enter a network name ›">手动输入网络名 ›</button>
     </section>
 
     <section class="flow" id="credential" hidden>
       <form class="panel flow" id="credentials">
-        <button class="link back" type="button">‹ 换一个网络</button>
-        <div class="form-head" id="chosen"><span class="bars" aria-hidden="true"></span><span class="network-name"></span><small>加密</small></div>
-        <div id="manual-name" hidden><label for="ssid">网络名</label><div class="field"><input id="ssid" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
-        <div><label for="password">Wi-Fi 密码</label><div class="field" id="password-field"><input type="password" id="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="link" id="reveal" type="button" aria-controls="password" aria-pressed="false">显示</button></div><p class="error" id="form-error" role="alert" hidden></p></div>
-        <div class="hint"><span id="password-hint">至少 8 位</span><span id="password-count">0 位</span></div>
-        <button class="primary" id="connect" type="submit" disabled>连接</button>
+        <button class="link back" type="button" data-en="‹ Choose another network">‹ 换一个网络</button>
+        <div class="form-head" id="chosen"><span class="bars" aria-hidden="true"></span><span class="network-name"></span><small data-en="Secured">加密</small></div>
+        <div id="manual-name" hidden><label for="ssid" data-en="Network name">网络名</label><div class="field"><input id="ssid" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+        <div><label for="password" data-en="Wi-Fi password">Wi-Fi 密码</label><div class="field" id="password-field"><input type="password" id="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="link" id="reveal" type="button" aria-controls="password" aria-pressed="false" data-en="Show">显示</button></div><p class="error" id="form-error" role="alert" hidden></p></div>
+        <div class="hint"><span id="password-hint" data-en="At least 8 bytes">至少 8 位</span><span id="password-count" data-en="0 bytes">0 位</span></div>
+        <button class="primary" id="connect" type="submit" disabled data-en="Connect">连接</button>
       </form>
-      <p class="help">密码只通过鱼缸的热点发给鱼缸。连上后保存在鱼缸里，以后开机自动连接。</p>
+      <p class="help" data-en="Your password goes directly to the tank over its hotspot. Once connected, the tank saves it to reconnect automatically.">密码只通过鱼缸的热点发给鱼缸。连上后保存在鱼缸里，以后开机自动连接。</p>
     </section>
 
     <section class="flow" id="connecting" hidden>
       <div class="panel flow">
-        <div><h1 id="connecting-title">正在连接</h1><p>鱼缸屏幕上也会显示进度。</p></div>
+        <div><h1 id="connecting-title" data-en="Connecting">正在连接</h1><p data-en="You can also follow along on your tank's screen.">鱼缸屏幕上也会显示进度。</p></div>
         <ol class="steps">
-          <li class="done"><i>✓</i><span>已发送给鱼缸</span></li>
-          <li class="now" id="router-step"><i>2</i><span>鱼缸正在连接路由器…<small>最多 30 秒</small></span></li>
-          <li id="address-step"><i>3</i><span>获取地址</span></li>
+          <li class="done"><i>✓</i><span data-en="Wi-Fi details sent">已发送给鱼缸</span></li>
+          <li class="now" id="router-step"><i>2</i><span><span data-en="Connecting to the router…">鱼缸正在连接路由器…</span><small data-en="Up to 30 seconds">最多 30 秒</small></span></li>
+          <li id="address-step"><i>3</i><span data-en="Getting an IP address">获取地址</span></li>
         </ol>
-        <progress id="progress" value="0" max="30" aria-label="连接进度"></progress>
+        <progress id="progress" value="0" max="30" aria-label="连接进度" data-aria-en="Connection progress"></progress>
       </div>
-      <aside class="banner"><span aria-hidden="true">⚠</span><div><strong>热点可能会断开几秒</strong><p>鱼缸切换信道时手机可能短暂掉线，页面会自动恢复。请保留这个页面。</p></div></aside>
-      <button class="ghost" id="cancel" type="button">取消</button>
+      <aside class="banner"><span aria-hidden="true">⚠</span><div><strong data-en="You may briefly lose connection">热点可能会断开几秒</strong><p data-en="Keep this page open while the tank switches channels. Your phone should reconnect automatically.">鱼缸切换信道时手机可能短暂掉线，页面会自动恢复。请保留这个页面。</p></div></aside>
+      <button class="ghost" id="cancel" type="button" data-en="Cancel">取消</button>
     </section>
 
     <section class="flow" id="connected" hidden>
       <div class="panel success flow">
-        <div class="result"><span class="check" aria-hidden="true">✓</span><div><h1>鱼缸已联网</h1><p id="connected-ssid"></p></div></div>
-        <div class="address"><div><b id="host-address">termtank.local</b><small id="ip-address"></small></div><button class="link" id="copy" type="button">复制</button></div>
-        <div><strong>接下来</strong><p>1　手机连回 <span id="next-ssid"></span>。</p><p>2　在浏览器打开 termtank.local，输入鱼缸上的配对码。</p></div>
+        <div class="result"><span class="check" aria-hidden="true">✓</span><div><h1 data-en="Your tank is online">鱼缸已联网</h1><p id="connected-ssid"></p></div></div>
+        <div class="address"><div><b id="host-address">termtank.local</b><small id="ip-address"></small></div><button class="link" id="copy" type="button" data-en="Copy">复制</button></div>
+        <div><strong data-en="Next steps">接下来</strong><p><span data-en="1. Reconnect your phone to">1　手机连回</span> <span id="next-ssid"></span><span data-en=".">。</span></p><p data-en="2. Open termtank.local in your browser and enter the pairing code shown on the tank.">2　在浏览器打开 termtank.local，输入鱼缸上的配对码。</p></div>
       </div>
-      <button class="primary" id="finish" type="button">完成，关闭热点</button>
+      <button class="primary" id="finish" type="button" data-en="Finish and close hotspot">完成，关闭热点</button>
       <div class="countdown dot" id="finish-time" aria-live="off"></div>
     </section>
   </div>
@@ -128,6 +132,37 @@ progress::-moz-progress-bar{background:var(--mint);border-radius:4px}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+const pageKey = 'termtank.provision.language';
+let preferred;
+try { preferred = localStorage.getItem(pageKey); } catch {}
+const english = (location.hash === '#en' || location.hash === '#zh') ? location.hash === '#en'
+  : preferred ? preferred === 'en' : !navigator.language.toLowerCase().startsWith('zh');
+const tr = (zh, en) => english ? en : zh;
+document.documentElement.lang = tr('zh-CN', 'en');
+if (english) {
+  for (const root of [document, ...Array.from(document.querySelectorAll('template'), t => t.content)]) {
+    for (const item of root.querySelectorAll('[data-en]')) item.textContent = item.dataset.en;
+    for (const item of root.querySelectorAll('[data-aria-en]')) item.setAttribute('aria-label', item.dataset.ariaEn);
+  }
+}
+$('page-language').textContent = tr('English', '简体中文');
+$('page-language').onclick = () => {
+  const next = tr('en', 'zh');
+  try { localStorage.setItem(pageKey, next); } catch {}
+  location.hash = next;
+  location.reload();
+};
+const errors = {
+  idle: "No connection attempt is in progress.",
+  closed: "The hotspot has closed.",
+  credentials: "Enter the network name and password.",
+  starting: "The hotspot is starting up.",
+  busy: "Wait for setup to finish.",
+  offline: "Connect to Wi-Fi first.",
+  unknown: "Unknown request.",
+  ssid: "Network names must be 1 to 32 bytes.",
+  password: "Enter 8 to 63 bytes, or leave blank for an open network.",
+};
 const screens = ['networks','credential','connecting','connected'];
 const encode = new TextEncoder();
 let screen = 'networks';
@@ -162,7 +197,7 @@ async function api(path, method = 'GET', body) {
       body:body ? JSON.stringify(body) : undefined
     });
     const json = await response.json();
-    if (!response.ok) throw new Error(json.error || '无法联系鱼缸');
+    if (!response.ok) throw new Error((english ? errors[json.code] : json.error) || tr('无法联系鱼缸', "Can't reach the tank."));
     return json;
   } finally {
     clearTimeout(timer);
@@ -181,7 +216,7 @@ function networkList(result) {
   scanning = result.scanning;
   $('refresh').disabled = scanning;
   const entries = result.networks;
-  $('list-title').textContent = scanning ? '正在扫描 · 仅 2.4 GHz' : '附近网络 · ' + entries.length + ' · 仅 2.4 GHz';
+  $('list-title').textContent = scanning ? tr('正在扫描 · 仅 2.4 GHz', "Scanning · 2.4 GHz only") : tr('附近网络 · ', "Nearby networks · ") + entries.length + tr(' · 仅 2.4 GHz', " · 2.4 GHz only");
   $('rows').replaceChildren();
   for (const ap of entries) {
     const row = document.createElement('button');
@@ -189,12 +224,12 @@ function networkList(result) {
     row.className = 'row';
     const signal = document.createElement('span');
     signal.className = 'bars';
-    signal.setAttribute('aria-label', '信号 ' + ap.signal + ' 格');
+    signal.setAttribute('aria-label', tr('信号 ', "Signal ") + ap.signal + tr(' 格', "/4"));
     bars(signal, ap.signal);
     const name = document.createElement('strong');
     name.textContent = ap.ssid;
     const security = document.createElement('small');
-    security.textContent = ap.protected ? '加密' : '开放';
+    security.textContent = ap.protected ? tr('加密', "Secured") : tr('开放', "Open");
     const arrow = document.createElement('span');
     arrow.className = 'chev';
     arrow.textContent = '›';
@@ -214,7 +249,7 @@ function networkList(result) {
   }
   if (!scanning && !entries.length) {
     const empty = document.createElement('p');
-    empty.textContent = '附近没有找到 2.4 GHz 网络，可刷新或手动输入。';
+    empty.textContent = tr('附近没有找到 2.4 GHz 网络，可刷新或手动输入。', "No 2.4 GHz networks found. Refresh or enter a network name.");
     $('rows').append(empty);
   }
 }
@@ -222,7 +257,7 @@ function validate() {
   const name = manual ? $('ssid').value : selected?.ssid || '';
   const passwordBytes = encode.encode($('password').value).length;
   const nameBytes = encode.encode(name).length;
-  $('password-count').textContent = passwordBytes + ' 字节';
+  $('password-count').textContent = passwordBytes + tr(' 字节', passwordBytes === 1 ? ' byte' : ' bytes');
   $('connect').disabled = busy || disconnected || nameBytes < 1 || nameBytes > 32 ||
     (manual && passwordBytes === 0 ? false : passwordBytes < 8 || passwordBytes > 63);
 }
@@ -240,12 +275,12 @@ function credentials(ap, messageText = '', retain = false) {
     $('password').value = '';
   }
   $('password').type = 'password';
-  $('reveal').textContent = '显示';
+  $('reveal').textContent = tr('显示', "Show");
   $('reveal').setAttribute('aria-pressed', 'false');
-  $('password-hint').textContent = manual ? '开放网络可留空' : '至少 8 位';
+  $('password-hint').textContent = manual ? tr('开放网络可留空', "Leave blank for an open network") : tr('至少 8 位', "At least 8 bytes");
   $('password-field').classList.toggle('bad', !!messageText);
   message($('form-error'), messageText);
-  $('connect').textContent = messageText ? '重新连接' : '连接';
+  $('connect').textContent = messageText ? tr('重新连接', "Try again") : tr('连接', "Connect");
   show('credential');
   validate();
 }
@@ -256,7 +291,7 @@ async function submit(name, password) {
   validate();
   try {
     await api('connect', 'POST', {ssid:name,password});
-    $('connecting-title').textContent = '正在连接 ' + name;
+    $('connecting-title').textContent = tr('正在连接 ', "Connecting to ") + name;
     $('progress').value = 0;
     show('connecting');
   } catch (error) {
@@ -272,24 +307,25 @@ function failed(status) {
   failedReason = status.reason;
   if (status.reason === 'not_found') {
     show('networks');
-    message($('list-error'), '鱼缸找不到 ' + status.ssid + '。请确认路由器开启 2.4 GHz，并把鱼缸移近路由器。');
+    message($('list-error'), tr('鱼缸找不到 ', "Can't find ") + status.ssid + tr('。请确认路由器开启 2.4 GHz，并把鱼缸移近路由器。', ". Enable 2.4 GHz on your router and move the tank closer."));
     return;
   }
   const currentName = manual ? $('ssid').value : selected?.ssid;
   const retain = currentName === status.ssid;
-  const text = status.reason === 'password' ? '密码错误，鱼缸没能连上这个网络' : status.message;
+  const text = status.reason === 'password' ? tr('密码错误，鱼缸没能连上这个网络', "Incorrect password. Check it and try again.") :
+    tr(status.message, { timeout: 'Connection timed out.', save: "Couldn't save this network." }[status.reason] || 'Connection failed.');
   credentials(manual && retain ? null : {ssid:status.ssid, signal:selected?.signal}, text, retain);
 }
 function sync(status) {
   renderedHotspot = status.hotspot;
   if (status.state === 'connected') {
     $('connected-ssid').textContent = $('next-ssid').textContent = status.ssid;
-    $('ip-address').textContent = status.ip ? '或 ' + status.ip : '';
-    $('finish-time').textContent = status.remaining + ' 秒后热点自动关闭';
+    $('ip-address').textContent = status.ip ? tr('或 ', "or ") + status.ip : '';
+    $('finish-time').textContent = status.remaining + tr(' 秒后热点自动关闭', "s until the hotspot closes");
     $('password').value = '';
     show('connected');
   } else if (status.state === 'connecting') {
-    $('connecting-title').textContent = '正在连接 ' + status.ssid;
+    $('connecting-title').textContent = tr('正在连接 ', "Connecting to ") + status.ssid;
     $('progress').value = status.elapsed;
     $('router-step').className = status.associated ? 'done' : 'now';
     $('router-step').querySelector('i').textContent = status.associated ? '✓' : '2';
@@ -308,7 +344,7 @@ function connectionLost(lost) {
   $('views').classList.toggle('disconnected', lost);
   $('views').inert = lost;
   $('host').classList.toggle('off', lost);
-  $('host').textContent = lost ? '热点已断开' : (renderedHotspot ? '热点 ' + renderedHotspot : '鱼缸热点');
+  $('host').textContent = lost ? tr('热点已断开', "Disconnected") : (renderedHotspot ? tr('热点 ', "Hotspot ") + renderedHotspot : tr('鱼缸热点', "Tank hotspot"));
   validate();
 }
 async function poll() {
@@ -316,7 +352,7 @@ async function poll() {
   let next = 1000;
   try {
     const status = await api('status');
-    if (status.state === 'closing' || status.state === 'idle') throw new Error('热点已关闭');
+    if (status.state === 'closing' || status.state === 'idle') throw new Error(tr('热点已关闭', "Hotspot closed"));
     failedSince = null;
     sync(status);
     connectionLost(false);
@@ -352,7 +388,7 @@ $('reveal').addEventListener('click', () => {
   const visible = $('password').type === 'password';
   $('password').type = visible ? 'text' : 'password';
   $('reveal').setAttribute('aria-pressed', String(visible));
-  $('reveal').textContent = visible ? '隐藏' : '显示';
+  $('reveal').textContent = visible ? tr('隐藏', "Hide") : tr('显示', "Show");
 });
 $('refresh').addEventListener('click', async () => {
   $('refresh').disabled = true;
@@ -386,7 +422,7 @@ $('copy').addEventListener('click', () => {
   let copied = false;
   try { copied = document.execCommand('copy'); } catch {} finally { text.remove(); }
   if (copied) {
-    $('copy').textContent = '已复制';
+    $('copy').textContent = tr('已复制', "Copied");
   } else {
     const range = document.createRange();
     range.selectNodeContents(target);
@@ -401,7 +437,7 @@ $('finish').addEventListener('click', async () => {
   $('finish').disabled = true;
   try {
     await api('finish', 'POST');
-    $('finish-time').textContent = '热点正在关闭';
+    $('finish-time').textContent = tr('热点正在关闭', "Closing hotspot");
   } catch {
     finishRequested = false;
     $('finish').disabled = false;

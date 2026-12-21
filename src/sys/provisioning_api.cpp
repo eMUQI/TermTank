@@ -167,10 +167,12 @@ std::string_view failure_name(ProvisionFailure failure)
     return names[static_cast<unsigned>(failure)];
 }
 
-ProvisionReply error(int status, std::string_view message)
+ProvisionReply error(int status, std::string_view code, std::string_view message)
 {
     std::string body = "{\"error\":";
     append_json_string(body, message);
+    body += R"(,"code":)";
+    append_json_string(body, code);
     body += '}';
     return {status, std::move(body)};
 }
@@ -183,11 +185,11 @@ ProvisionReply Provisioning::request(std::string_view method, std::string_view u
     const auto query = uri.find('?');
     const auto path = uri.substr(0, query);
     if (method == "POST" && path == "/api/prov/finish" && uri == "/api/prov/finish?cancel=1") {
-        return cancel(now) ? accepted : error(409, "当前没有试连");
+        return cancel(now) ? accepted : error(409, "idle", "当前没有试连");
     }
     if (method == "GET" && path == "/api/prov/status") {
         if (!busy()) {
-            return error(503, "热点已关闭");
+            return error(503, "closed", "热点已关闭");
         }
         const auto snapshot = view(false);
         std::string json = "{\"state\":";
@@ -212,16 +214,16 @@ ProvisionReply Provisioning::request(std::string_view method, std::string_view u
     const bool connect = method == "POST" && path == "/api/prov/connect";
     if (connect) {
         if (!JsonCredentials(body).read(credentials)) {
-            return error(400, "请提供网络名和密码");
+            return error(400, "credentials", "请提供网络名和密码");
         }
         if (const auto* invalid = provisioning_credential_error(credentials.ssid, credentials.password)) {
-            return error(400, invalid);
+            return error(400, invalid->code, invalid->message);
         }
     }
     const std::lock_guard guard(mutex_);
     if (!data_ || session_.state() == ProvisionState::Closing ||
         session_.state() == ProvisionState::Starting) {
-        return error(503, "热点未就绪");
+        return error(503, "starting", "热点未就绪");
     }
     if (method == "GET" && path == "/api/prov/networks") {
         std::string json = view_.scanning ? "{\"scanning\":true,\"networks\":[" : "{\"scanning\":false,\"networks\":[";
@@ -239,7 +241,7 @@ ProvisionReply Provisioning::request(std::string_view method, std::string_view u
     }
     if (connect) {
         if (!session_.submit(now)) {
-            return error(409, "请等待当前配网操作结束");
+            return error(409, "busy", "请等待当前配网操作结束");
         }
         view_.target.fill(0);
         view_.ip.fill(0);
@@ -254,7 +256,7 @@ ProvisionReply Provisioning::request(std::string_view method, std::string_view u
     if (method == "POST" && path == "/api/prov/scan") {
         if (session_.state() == ProvisionState::Connecting || session_.state() == ProvisionState::Connected ||
             !session_.activity(now)) {
-            return error(409, "请等待当前配网操作结束");
+            return error(409, "busy", "请等待当前配网操作结束");
         }
         data_->refresh_pending = true;
         view_.scanning = true;
@@ -263,11 +265,11 @@ ProvisionReply Provisioning::request(std::string_view method, std::string_view u
     if (method == "POST" && path == "/api/prov/finish") {
         session_.advance(now);
         if (session_.state() != ProvisionState::Connected || !session_.close(ProvisionExit::Finished)) {
-            return error(409, "请先连接网络");
+            return error(409, "offline", "请先连接网络");
         }
         return accepted;
     }
-    return method == "GET" ? ProvisionReply{303, "请打开 TermTank 手机配网页"} : error(404, "未找到接口");
+    return method == "GET" ? ProvisionReply{303, "请打开 TermTank 手机配网页"} : error(404, "unknown", "未找到接口");
 }
 
 }

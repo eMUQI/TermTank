@@ -8,6 +8,7 @@
 
 #include "board_description.h"
 #include "species.h"
+#include "language.h"
 
 namespace tt {
 
@@ -253,7 +254,7 @@ public:
     void set_daypart(Daypart daypart) { daypart_ = daypart; }
     Daypart daypart() const { return daypart_; }
     bool night() const { return daypart_ == Daypart::Night; }
-    void set_local_day(uint32_t day);
+    void set_local_day(uint32_t day, bool offset_changed = false);
     void reset_today_feed_count() { today_feed_count_ = 0; }
     void set_wall_clock(uint64_t unix_seconds);
     void announce_hour();
@@ -263,7 +264,8 @@ public:
     FishStock fish_stock(SpeciesId species) const;
     FishStock stock_fish(SpeciesId species);
     static unsigned fish_stock_cost(SpeciesId species);
-    static void format_fish_stock(FishStock result, SpeciesId species, char* buffer, size_t size);
+    static void format_fish_stock(FishStock result, SpeciesId species, char* buffer, size_t size,
+                                  Translation tr = {Language::Chinese});
     const Fish* newest_fish(SpeciesId species) const;
     bool remove_fish(size_t index);
     bool depart_fish(size_t index);

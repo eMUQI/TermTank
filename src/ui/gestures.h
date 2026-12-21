@@ -20,9 +20,9 @@ class AquariumClock {
 public:
     AquariumClock(unsigned minutes, int64_t now) : anchor_(now), manual_minutes_(minutes) {}
 
-    void adjust(unsigned minutes, int64_t now, int offset_half_hours)
+    void adjust(unsigned minutes, int64_t now, int offset_minutes)
     {
-        manual_day_ = local_day(now, utc(), offset_half_hours);
+        manual_day_ = local_day(now, utc(), offset_minutes);
         manual_minutes_ = minutes;
         anchor_ = now;
         use_utc_ = false;
@@ -40,9 +40,9 @@ public:
 
     bool known() const { return use_utc_ ? utc() != 0 : manual_known_; }
 
-    std::optional<unsigned> known_minutes(int64_t now, int offset_half_hours) const
+    std::optional<unsigned> known_minutes(int64_t now, int offset_minutes) const
     {
-        return known() ? std::optional{local_minutes(now, offset_half_hours)} : std::nullopt;
+        return known() ? std::optional{local_minutes(now, offset_minutes)} : std::nullopt;
     }
 
     Daypart daypart(unsigned minutes) const
@@ -70,18 +70,18 @@ public:
         return valid_wall_clock(seconds) ? seconds : 0;
     }
 
-    unsigned local_minutes(int64_t now, int offset_half_hours) const
+    unsigned local_minutes(int64_t now, int offset_minutes) const
     {
         if (use_utc_) {
             const int utc_minute = static_cast<int>(utc() / 60 % kMinutesPerDay);
-            return static_cast<unsigned>((utc_minute + offset_half_hours * 30 + kMinutesPerDay) % kMinutesPerDay);
+            return static_cast<unsigned>((utc_minute + offset_minutes + kMinutesPerDay) % kMinutesPerDay);
         }
         return manual_total_minutes(now) % kMinutesPerDay;
     }
 
-    const std::optional<ClockDate>& local_date(int64_t now, uint64_t utc_seconds, int offset_half_hours)
+    const std::optional<ClockDate>& local_date(int64_t now, uint64_t utc_seconds, int offset_minutes)
     {
-        const uint32_t day = local_day(now, utc_seconds, offset_half_hours);
+        const uint32_t day = local_day(now, utc_seconds, offset_minutes);
         if (day == 0) {
             date_.reset();
         } else if (!date_ || date_->local_day != day) {
@@ -104,10 +104,10 @@ private:
         return manual_minutes_ + (now - anchor_) / 60'000'000;
     }
 
-    uint32_t local_day(int64_t now, uint64_t utc_seconds, int offset_half_hours) const
+    uint32_t local_day(int64_t now, uint64_t utc_seconds, int offset_minutes) const
     {
         if (use_utc_) {
-            const auto local_seconds = static_cast<std::time_t>(utc_seconds) + offset_half_hours * 1800;
+            const auto local_seconds = static_cast<std::time_t>(utc_seconds) + offset_minutes * 60;
             return local_seconds >= 86400 ? static_cast<uint32_t>(local_seconds / 86400) : 0;
         }
         return manual_day_ != 0 ? manual_day_ + manual_total_minutes(now) / kMinutesPerDay : 0;

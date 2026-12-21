@@ -67,13 +67,14 @@ typedef struct {
     float        birth_scale;
 
     const char*  lore_hint;
+    const char*  lore_en;
 } SpeciesDef;
 
 static const SpeciesDef TT_SPECIES[] = {
     {
         .id               = SPECIES_SILVERFISH,
         .name_cn          = "小银鱼",
-        .name_en          = "Silverfish",
+        .name_en          = "Silver Minnow",
         .swim_depth       = {0.06f, 0.30f},
         .motion           = MOTION_SWIM_STANDARD,
         .color_slot       = COLOR_SLOT_PRIMARY,
@@ -89,7 +90,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 0.83f,
         .adult_scale      = 1.0f,
         .birth_scale      = 1.0f,
-        .lore_hint        = "结伴巡游的缸内原住民，抢食最积极。"
+        .lore_hint        = "结伴巡游的缸内原住民，抢食最积极。",
+        .lore_en          = "First in line for food, always in a shoal."
     },
 
     {
@@ -111,7 +113,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 0.83f,
         .adult_scale      = 0.72f,
         .birth_scale      = 0.8f,
-        .lore_hint        = "自带赛博荧光条纹，暗光下格外醒目。"
+        .lore_hint        = "自带赛博荧光条纹，暗光下格外醒目。",
+        .lore_en          = "Neon stripes shine in the dark."
     },
 
     {
@@ -133,7 +136,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 4.1f,
         .adult_scale      = 0.82f,
         .birth_scale      = 0.68f,
-        .lore_hint        = "姿态舒展的慢速巡游者，自带优雅气场。"
+        .lore_hint        = "姿态舒展的慢速巡游者，自带优雅气场。",
+        .lore_en          = "A slow swimmer with graceful fins."
     },
 
     {
@@ -155,7 +159,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 2.95f,
         .adult_scale      = 1.25f,
         .birth_scale      = 0.62f,
-        .lore_hint        = "大跨度平滑滑翔，在 3.49 宽屏缸中极具纵深感。"
+        .lore_hint        = "大跨度平滑滑翔，在 3.49 宽屏缸中极具纵深感。",
+        .lore_en          = "Glides across the tank on wide fins."
     },
 
     {
@@ -177,7 +182,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 2.79f,
         .adult_scale      = 0.62f,
         .birth_scale      = 0.68f,
-        .lore_hint        = "驻守底沙的清洁工，双击敲玻璃会吓得横冲直撞。"
+        .lore_hint        = "驻守底沙的清洁工，双击敲玻璃会吓得横冲直撞。",
+        .lore_en          = "Tap twice to send it scurrying."
     },
 
     {
@@ -199,7 +205,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 3.42f,
         .adult_scale      = 0.85f,
         .birth_scale      = 0.62f,
-        .lore_hint        = "伴随呼吸脉冲明暗漂浮，AMOLED 纯黑背景最佳搭档。"
+        .lore_hint        = "伴随呼吸脉冲明暗漂浮，AMOLED 纯黑背景最佳搭档。",
+        .lore_en          = "Pulses softly as it drifts."
     },
 
     {
@@ -221,7 +228,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 1.9f,
         .adult_scale      = 0.86f,
         .birth_scale      = 0.62f,
-        .lore_hint        = "节奏最稳的佛系老大哥，从不跟小鱼抢第一口。"
+        .lore_hint        = "节奏最稳的佛系老大哥，从不跟小鱼抢第一口。",
+        .lore_en          = "Takes its time, even at dinner."
     },
 
     {
@@ -243,7 +251,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 2.50f,
         .adult_scale      = 1.10f,
         .birth_scale      = 0.80f,
-        .lore_hint        = "[彩蛋] 短时间连续投喂触发膨胀变圆！"
+        .lore_hint        = "[彩蛋] 短时间连续投喂触发膨胀变圆！",
+        .lore_en          = "Feed several times in a row."
     },
 
     {
@@ -265,7 +274,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 2.38f,
         .adult_scale      = 1.0f,
         .birth_scale      = 0.62f,
-        .lore_hint        = "[彩蛋] 水草长高后保持一段时间不修剪，它会悄悄钻出。"
+        .lore_hint        = "[彩蛋] 水草长高后保持一段时间不修剪，它会悄悄钻出。",
+        .lore_en          = "Let the plants grow. Don't trim them yet."
     },
 
     {
@@ -287,7 +297,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 1.83f,
         .adult_scale      = 1.0f,
         .birth_scale      = 1.0f,
-        .lore_hint        = "[彩蛋] 长时间挂机陪伴或整点时刻巡航经过。"
+        .lore_hint        = "[彩蛋] 长时间挂机陪伴或整点时刻巡航经过。",
+        .lore_en          = "Wait for the top of the hour."
     },
 
     {
@@ -309,7 +320,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 45.0f,
         .adult_scale      = 1.0f,
         .birth_scale      = 1.0f,
-        .lore_hint        = "三条一组守着沙孔，受惊时缩回，等鱼粮沉底。"
+        .lore_hint        = "三条一组守着沙孔，受惊时缩回，等鱼粮沉底。",
+        .lore_en          = "Three shy eels share a burrow."
     },
 
     {
@@ -331,7 +343,8 @@ static const SpeciesDef TT_SPECIES[] = {
         .art_half_height  = 2.0f,
         .adult_scale      = 0.83f,
         .birth_scale      = 0.65f,
-        .lore_hint        = "提着金色小灯，在水层深处慢慢巡游。"
+        .lore_hint        = "提着金色小灯，在水层深处慢慢巡游。",
+        .lore_en          = "A tiny light in the depths."
     }
 };
 
@@ -339,6 +352,10 @@ static const char* const TT_PERSONALITY_TAGS[] = {
     "干饭王", "社恐潜水员", "巡逻队长", "发呆专家",
     "水草收藏家", "气泡追逐者", "夜行极客", "佛系摸鱼"
 };
+static const char* const TT_PERSONALITY_EN[] = {
+    "Foodie", "Shy diver", "Scout", "Dreamer", "Gardener", "Chaser", "Night owl", "Slacker"
+};
+
 #define TT_PERSONALITY_TAG_COUNT (sizeof(TT_PERSONALITY_TAGS) / sizeof(TT_PERSONALITY_TAGS[0]))
 
 static const char* const TT_FISH_MONOLOGUES_ASCII[] = {

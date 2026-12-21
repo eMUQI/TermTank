@@ -7,7 +7,7 @@ const [origin, output] = process.argv.slice(2);
 async function verify() {
   const channel = process.env.TERMTANK_CHROME_CHANNEL;
   const browser = await chromium.launch(channel ? {channel} : {});
-  const page = await browser.newPage({viewport:{width:390,height:740}, isMobile:true, hasTouch:true});
+  const page = await browser.newPage({locale:'zh-CN',viewport:{width:390,height:740}, isMobile:true, hasTouch:true});
 
   const errors = [];
   const states = [];

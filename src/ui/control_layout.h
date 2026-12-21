@@ -348,9 +348,10 @@ struct ControlPainter {
         draw_creature(*canvas, species.id, pose, colors, face, true);
         canvas->full_view();
 
-        const char* full_mode = settings.prism_mirror_h && settings.prism_mirror_v ? "⇄水平 ⇅垂直"
-                              : settings.prism_mirror_h ? "⇄水平"
-                              : settings.prism_mirror_v ? "⇅垂直" : "→正常";
+        const Translation tr{settings.language};
+        const char* full_mode = settings.prism_mirror_h && settings.prism_mirror_v ? tr("⇄水平 ⇅垂直", "Flip X+Y")
+                              : settings.prism_mirror_h ? tr("⇄水平", "Flip X")
+                              : settings.prism_mirror_v ? tr("⇅垂直", "Flip Y") : tr("→正常", "Normal");
         const char* compact_mode = settings.prism_mirror_h && settings.prism_mirror_v ? "⇄⇅"
                                  : settings.prism_mirror_h ? "⇄"
                                  : settings.prism_mirror_v ? "⇅" : "→";

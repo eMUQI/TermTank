@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TermTank 控制台</title>
+<title data-en="TermTank Console">TermTank 控制台</title>
 <style>
 :root {
   color-scheme: dark;
@@ -231,55 +231,60 @@ body[data-view="pairing"] main { margin-top: 0; }
 .signal-bars i:nth-child(2) { height: 7px; }
 .signal-bars i:nth-child(3) { height: 10px; }
 .signal-bars i:nth-child(4) { height: 13px; }
+#page-language { padding: 6px 10px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: 14px system-ui; cursor: pointer; }
+body[data-view="pairing"] header { padding-block: 12px; }
+#display-settings select { max-width: 100%; }
+:lang(en) .control-row { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1><span class="brand-mark" aria-hidden="true">&gt;&lt;((&deg;&gt;</span> TermTank <small>控制台</small></h1>
+    <h1><span class="brand-mark" aria-hidden="true">&gt;&lt;((&deg;&gt;</span> TermTank <small data-en="Console">控制台</small></h1>
     <p class="board" id="board" hidden></p>
   </div>
   <span class="device-host">termtank.local</span>
   <div class="metrics" id="metrics" hidden><span id="points"></span><span id="capacity"></span></div>
+  <button id="page-language" type="button" aria-label="网页语言" data-aria-en="Page language">English</button>
 </header>
 <main>
   <section class="panel pairing" id="pairing" hidden>
-    <h2 id="pair-title">与鱼缸配对</h2>
-    <p id="pair-hint">点击后，鱼缸屏幕会显示 4 位配对码。配对后浏览器会记住鱼缸。</p>
-    <p id="pair-revoked" hidden>请重新配对。</p>
+    <h2 id="pair-title" data-en="Pair with TermTank">与鱼缸配对</h2>
+    <p id="pair-hint" data-en="Get a four-digit code on your tank's screen. This browser will remember your tank.">点击后，鱼缸屏幕会显示 4 位配对码。配对后浏览器会记住鱼缸。</p>
+    <p id="pair-revoked" hidden data-en="Pair this browser again.">请重新配对。</p>
     <form id="pair-form">
-      <div id="pair-digits" class="pair-digits" role="group" aria-label="鱼缸屏幕上的配对码" hidden>
-        <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="配对码第 1 位">
-        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 2 位">
-        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 3 位">
-        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 4 位">
+      <div id="pair-digits" class="pair-digits" role="group" aria-label="鱼缸屏幕上的配对码" data-aria-en="Pairing code on your tank" hidden>
+        <input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="配对码第 1 位" data-aria-en="First digit">
+        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 2 位" data-aria-en="Second digit">
+        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 3 位" data-aria-en="Third digit">
+        <input type="text" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="配对码第 4 位" data-aria-en="Fourth digit">
       </div>
-      <p id="pair-details" class="pair-details" hidden><span>输满 4 位自动配对</span><span id="pair-time"></span></p>
+      <p id="pair-details" class="pair-details" hidden><span data-en="Enter all four digits to pair">输满 4 位自动配对</span><span id="pair-time"></span></p>
       <p id="pair-error" class="status-message" role="alert"></p>
-      <button type="button" class="primary" id="pair-start">获取配对码</button>
+      <button type="button" class="primary" id="pair-start" data-en="Get pairing code">获取配对码</button>
     </form>
   </section>
   <div id="connection-banner" class="connection-banner" role="status" hidden>
-    <strong>和鱼缸断开了，正在重连…</strong>
-    <span>鱼缸联网且网页控制台开启后，页面会自动恢复。</span>
+    <strong data-en="Connection lost. Reconnecting…">和鱼缸断开了，正在重连…</strong>
+    <span data-en="This page will reconnect when your tank is online and the web console is on.">鱼缸联网且网页控制台开启后，页面会自动恢复。</span>
   </div>
   <div class="console-grid" id="console" hidden>
     <div>
-      <nav aria-label="控制台">
-        <button type="button" data-tab="biology" aria-controls="biology" aria-pressed="true">生物</button>
-        <button type="button" data-tab="scape" aria-controls="scape" aria-pressed="false">造景</button>
-        <button type="button" data-tab="system" aria-controls="system" aria-pressed="false">系统</button>
+      <nav aria-label="控制台" data-aria-en="Console">
+        <button type="button" data-tab="biology" aria-controls="biology" aria-pressed="true" data-en="Tank">生物</button>
+        <button type="button" data-tab="scape" aria-controls="scape" aria-pressed="false" data-en="Decor">造景</button>
+        <button type="button" data-tab="system" aria-controls="system" aria-pressed="false" data-en="System">系统</button>
       </nav>
       <p class="status-message" id="message" role="status" aria-live="polite"></p>
       <section id="biology">
         <div class="section-head biology-head">
-          <h2>生物图鉴</h2>
+          <h2 data-en="Collection">生物图鉴</h2>
           <div class="interactions">
-            <button type="button" id="feed" class="primary">投喂</button>
-            <button type="button" id="tap">敲玻璃</button>
+            <button type="button" id="feed" class="primary" data-en="Feed">投喂</button>
+            <button type="button" id="tap" data-en="Tap glass">敲玻璃</button>
           </div>
         </div>
-        <p id="visibility-note" class="detail" hidden>请先在设备上回到鱼缸画面，再解锁、投放或放生。</p>
+        <p id="visibility-note" class="detail" hidden data-en="Close the menu on your device to unlock, add or release creatures.">请先在设备上回到鱼缸画面，再解锁、投放或放生。</p>
         <div class="specimens" id="specimens"></div>
         <template id="specimen-template">
           <article class="specimen">
@@ -295,8 +300,8 @@ body[data-view="pairing"] main { margin-top: 0; }
               <p data-hint hidden></p>
               <div class="specimen-actions">
                 <button type="button" data-unlock hidden></button>
-                <button type="button" data-release>− 放生</button>
-                <button type="button" data-add>+ 投放</button>
+                <button type="button" data-release data-en="− Release">− 放生</button>
+                <button type="button" data-add data-en="+ Add">+ 投放</button>
               </div>
             </div>
           </article>
@@ -304,50 +309,61 @@ body[data-view="pairing"] main { margin-top: 0; }
       </section>
       <section id="scape" hidden>
         <div class="section-head">
-          <h2>鱼缸主题</h2>
+          <h2 data-en="Tank themes">鱼缸主题</h2>
         </div>
         <div class="theme-grid" id="themes"></div>
       </section>
       <section id="system" hidden>
         <div class="section-head">
-          <h2 id="display-title">显示与投影</h2>
-          <p id="prism-hint">棱镜模式使用独立亮度，镜像和缩放只在棱镜模式下生效。</p>
+          <h2 id="display-title" data-en="Display and prism">显示与投影</h2>
+          <p id="prism-hint" data-en="Prism mode has its own brightness setting. Flip and scale only apply in prism mode.">棱镜模式使用独立亮度，镜像和缩放只在棱镜模式下生效。</p>
         </div>
         <div class="panel inner" id="display-settings">
           <div class="control-row">
-            <label for="brightness">亮度</label>
+            <label for="language" data-en="Device language">设备语言</label>
+            <select id="language"><option value="0" lang="zh-CN">简体中文</option><option value="1" lang="en">English</option></select>
+          </div>
+          <div class="control-row">
+            <div>
+              <label for="utc_offset_minutes" data-en="Device time zone">设备时区</label>
+              <p class="detail" data-en="Fixed UTC offset. Adjust manually for daylight saving time.">固定偏移，夏令时需手动调整。</p>
+            </div>
+            <select id="utc_offset_minutes"></select>
+          </div>
+          <div class="control-row">
+            <label for="brightness" data-en="Brightness">亮度</label>
             <select id="brightness"></select>
           </div>
           <div class="control-row">
             <div>
-              <h3 id="night-label">智能夜间模式</h3>
+              <h3 id="night-label" data-en="Auto-dim at night">智能夜间模式</h3>
               <p class="detail" id="night-status"></p>
-              <p class="detail">校时后，自动亮度和棱镜亮度在 19 点、23 点逐步降低，早上 7 点恢复。菜单静置两分钟后也会调暗。</p>
+              <p class="detail" data-en="Once the clock is set, Auto and Prism brightness dim at 19:00 and 23:00, then return to normal at 07:00. The menu also dims after two minutes of inactivity.">校时后，自动亮度和棱镜亮度在 19 点、23 点逐步降低，早上 7 点恢复。菜单静置两分钟后也会调暗。</p>
             </div>
             <button type="button" class="led" id="smart_night" role="switch" aria-labelledby="night-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row">
-            <h3 id="clock-label">桌面时钟</h3>
+            <h3 id="clock-label" data-en="Clock">桌面时钟</h3>
             <button type="button" class="led" id="clock_enabled" role="switch" aria-labelledby="clock-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row">
-            <h3 id="sonar-label">声呐环</h3>
+            <h3 id="sonar-label" data-en="Sonar ring">声呐环</h3>
             <button type="button" class="led" id="sonar_visible" role="switch" aria-labelledby="sonar-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row">
-            <h3 id="prism-label">棱镜模式</h3>
+            <h3 id="prism-label" data-en="Prism mode">棱镜模式</h3>
             <button type="button" class="led" id="prism_enabled" role="switch" aria-labelledby="prism-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row">
-            <h3 id="mirror-h-label">水平镜像</h3>
+            <h3 id="mirror-h-label" data-en="Flip horizontally">水平镜像</h3>
             <button type="button" class="led" id="prism_mirror_h" role="switch" aria-labelledby="mirror-h-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row">
-            <h3 id="mirror-v-label">垂直镜像</h3>
+            <h3 id="mirror-v-label" data-en="Flip vertically">垂直镜像</h3>
             <button type="button" class="led" id="prism_mirror_v" role="switch" aria-labelledby="mirror-v-label" aria-checked="false">OFF</button>
           </div>
           <div class="control-row scale-row">
-            <label for="prism_viewport_scale">棱镜视口缩放</label>
+            <label for="prism_viewport_scale" data-en="Prism scale">棱镜视口缩放</label>
             <output for="prism_viewport_scale" id="scale-value"></output>
             <input id="prism_viewport_scale" type="range" min="70" max="100" step="5">
           </div>
@@ -356,7 +372,7 @@ body[data-view="pairing"] main { margin-top: 0; }
             <div class="wifi-summary">
               <div><span id="ssid"></span><span class="signal-bars" id="wifi-signal"><i></i><i></i><i></i><i></i></span></div>
               <span class="wifi-data" id="wifi-address"></span>
-              <span class="detail">切换网络请在设备上操作</span>
+              <span class="detail" data-en="Change Wi-Fi networks on the device.">切换网络请在设备上操作</span>
             </div>
           </div>
         </div>
@@ -365,21 +381,21 @@ body[data-view="pairing"] main { margin-top: 0; }
     <aside class="console-aside">
       <section class="panel preview" aria-labelledby="preview-title">
         <div>
-          <h2 id="preview-title">实时画面</h2>
-          <button type="button" id="preview-toggle" aria-controls="preview-screen" aria-expanded="false">开启预览</button>
-          <p id="preview-state" role="status" hidden>等待连接</p>
+          <h2 id="preview-title" data-en="Live view">实时画面</h2>
+          <button type="button" id="preview-toggle" aria-controls="preview-screen" aria-expanded="false" data-en="Start preview">开启预览</button>
+          <p id="preview-state" role="status" hidden data-en="Waiting for connection">等待连接</p>
           <p id="preview-mode" hidden></p>
         </div>
         <div id="preview-screen" hidden>
-          <canvas id="preview-frame" width="240" height="240" role="img" aria-label="鱼缸实时画面" hidden></canvas>
+          <canvas id="preview-frame" width="240" height="240" role="img" aria-label="鱼缸实时画面" data-aria-en="Live view of the tank" hidden></canvas>
         </div>
       </section>
       <section class="panel">
-        <h2>设备状态</h2>
+        <h2 data-en="Device status">设备状态</h2>
         <dl>
-          <div><dt>固件</dt><dd id="version"></dd></div>
-          <div><dt>刷新率</dt><dd id="fps"></dd></div>
-          <div><dt>内部堆</dt><dd id="heap"></dd></div>
+          <div><dt data-en="Firmware">固件</dt><dd id="version"></dd></div>
+          <div><dt data-en="Frame rate">刷新率</dt><dd id="fps"></dd></div>
+          <div><dt data-en="Free heap">内部堆</dt><dd id="heap"></dd></div>
           <div><dt>PSRAM</dt><dd id="psram"></dd></div>
         </dl>
       </section>
@@ -388,6 +404,50 @@ body[data-view="pairing"] main { margin-top: 0; }
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const pageKey = 'termtank.console.language';
+let preferred;
+try { preferred = localStorage.getItem(pageKey); } catch {}
+const english = (location.hash === '#en' || location.hash === '#zh') ? location.hash === '#en'
+  : preferred ? preferred === 'en' : !navigator.language.toLowerCase().startsWith('zh');
+const tr = (zh, en) => english ? en : zh;
+document.documentElement.lang = tr('zh-CN', 'en');
+if (english) {
+  for (const root of [document, ...Array.from(document.querySelectorAll('template'), t => t.content)]) {
+    for (const item of root.querySelectorAll('[data-en]')) item.textContent = item.dataset.en;
+    for (const item of root.querySelectorAll('[data-aria-en]')) item.setAttribute('aria-label', item.dataset.ariaEn);
+  }
+}
+$('page-language').textContent = tr('English', '简体中文');
+$('page-language').onclick = () => {
+  const next = tr('en', 'zh');
+  try { localStorage.setItem(pageKey, next); } catch {}
+  location.hash = next;
+  location.reload();
+};
+const errors = {
+  unavailable: "The console is unavailable.",
+  pair_required: "Pair your browser first.",
+  too_long: "Request too long.",
+  starting: "TermTank is starting up.",
+  invalid_pair: "Invalid pairing request.",
+  not_found: "Species not found.",
+  invalid_confirmation: "Invalid confirmation.",
+  invalid_setting: "Invalid setting.",
+  unknown_request: "Unknown request.",
+  unsupported: "This device doesn't support that setting.",
+  busy: "TermTank is busy. Try again.",
+  expired: "Request expired. Try again.",
+  timeout: "The device didn't respond in time.",
+  invalid_code: "Pairing failed. Get a new code and try again.",
+  save_failed: "Couldn't save this pairing.",
+  menu_open: "Close the menu on your device first.",
+  secret: "This species unlocks as you play.",
+  points: "Not enough points.",
+  confirm_release: "Release this creature?",
+  locked: "Unlock this species first.",
+  full: "Your tank is full.",
+  space: "Not enough room in your tank.",
+};
 const tokenKey = 'termtank.console.token';
 const themes = [
   ['赛博霓虹', 'Cyber Neon', ['#00F5D4', '#4CC9F0', '#C77DFF', '#FF5D8F', '#FFD166']],
@@ -486,7 +546,7 @@ function paintPreview(image, meta) {
   frame.style.height = viewHeight * 100 / height + '%';
   frame.style.transform = 'scale(' + (meta.mirror[0] ? -1 : 1) + ', ' + (meta.mirror[1] ? -1 : 1) + ')';
   frame.dataset.sequence = meta.seq;
-  previewStatus('实时推送', true);
+  previewStatus(tr('实时推送', "Live"), true);
 }
 
 function stopPreview() {
@@ -495,7 +555,7 @@ function stopPreview() {
   const socket = stream;
   stream = undefined;
   if (socket) socket.close();
-  previewStatus('等待连接');
+  previewStatus(tr('等待连接', "Waiting for connection"));
 }
 
 function refreshPreview() {
@@ -510,7 +570,7 @@ function refreshPreview() {
   socket.binaryType = 'arraybuffer';
   let meta;
   stream = socket;
-  previewStatus('等待画面');
+  previewStatus(tr('等待画面', "Waiting for video"));
   socket.onmessage = event => {
     if (socket !== stream) return;
     if (typeof event.data === 'string') {
@@ -524,7 +584,7 @@ function refreshPreview() {
   socket.onclose = () => {
     if (socket !== stream) return;
     stream = undefined;
-    previewStatus('正在重连');
+    previewStatus(tr('正在重连', "Reconnecting"));
     retryPreview = setTimeout(() => {
       retryPreview = 0;
       refreshPreview();
@@ -536,7 +596,7 @@ previewToggle.addEventListener('click', () => {
   const enabled = previewScreen.hidden;
   previewScreen.hidden = !enabled;
   previewToggle.setAttribute('aria-expanded', enabled);
-  previewToggle.textContent = enabled ? '关闭预览' : '开启预览';
+  previewToggle.textContent = enabled ? tr('关闭预览', "Stop preview") : tr('开启预览', "Start preview");
   $('preview-state').hidden = !enabled;
   $('preview-mode').hidden = !enabled || !settings?.prism_enabled;
   refreshPreview();
@@ -553,7 +613,7 @@ for (const [index, [name, label, colors]] of themes.entries()) {
   button.dataset.theme = index;
   button.setAttribute('aria-pressed', 'false');
   button.innerHTML = `<span class="swatches" aria-hidden="true">${colors.map(color =>
-    `<i style="--swatch:${color}"></i>`).join('')}</span><strong>${name}</strong><small>${label}</small>`;
+    `<i style="--swatch:${color}"></i>`).join('')}</span><strong>${tr(name, label)}</strong>${english ? "" : "<small>" + label + "</small>"}`;
   button.onclick = () => changeSettings({ theme: index });
   $('themes').append(button);
 }
@@ -575,28 +635,41 @@ function color565(value) {
   return `rgb(${r << 3 | r >> 2}, ${g << 2 | g >> 4}, ${b << 3 | b >> 2})`;
 }
 
+const twoDigits = value => String(value).padStart(2, '0');
+
 function showStatus(state) {
   $('board').textContent = state.board;
   $('version').textContent = state.version;
   $('fps').textContent = `${state.fps.toFixed(1)} FPS`;
   const minutes = state.local_minutes;
-  const twoDigits = value => String(value).padStart(2, '0');
-  const time = minutes == null ? '待校时' : `设备时间 ${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
-  $('night-status').textContent = state.brightness_pct == null ? time : `${time} · 当前亮度 ${state.brightness_pct}%`;
+  const time = minutes == null ? tr('待校时', "Time not set") : `${tr('设备时间', 'Device time')} ${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
+  $('night-status').textContent = state.brightness_pct == null ? time : `${time} · ${tr('当前亮度', 'Brightness')} ${state.brightness_pct}%`;
   $('heap').textContent = state.simulated ? '—' : `${state.heap_free} B`;
   $('psram').textContent = state.simulated ? '—' : `${state.psram_free} B`;
   $('points').textContent = `✦ ${state.points}`;
-  $('capacity').textContent = `缸容 ${state.capacity_used / 2} / ${state.capacity_halves / 2}`;
+  $('capacity').textContent = `${tr('缸容', 'Capacity')} ${state.capacity_used / 2} / ${state.capacity_halves / 2}`;
   $('ssid').textContent = state.ssid || '';
   $('network-row').hidden = !state.ssid;
   $('wifi-address').textContent = state.ip || '';
-  $('wifi-signal').setAttribute('aria-label', '信号 ' + state.signal_bars + ' 格，' + state.rssi + ' dBm');
+  $('wifi-signal').setAttribute('aria-label', tr('信号 ', "Signal ") + state.signal_bars + tr(' 格，', "/4, ") + state.rssi + ' dBm');
   [...$('wifi-signal').children].forEach((bar, index) => bar.toggleAttribute('data-lit', index < state.signal_bars));
   document.documentElement.style.setProperty('--accent', color565(state.palette[0]));
   document.documentElement.style.setProperty('--gold', color565(state.palette[4]));
 }
 
+const zone = $('utc_offset_minutes');
+for (let minutes = -720; minutes <= 840; minutes += 15) {
+  const hours = twoDigits(Math.floor(Math.abs(minutes) / 60));
+  const fraction = twoDigits(Math.abs(minutes) % 60);
+  zone.add(new Option(`UTC${minutes < 0 ? '-' : '+'}${hours}:${fraction}`, minutes));
+}
+for (const input of [zone, $('language')]) {
+  input.onchange = () => changeSettings({ [input.id]: Number(input.value) });
+}
+
 function showSettings() {
+  zone.value = settings.utc_offset_minutes;
+  $('language').value = settings.language;
   $('specimens').style.setProperty('--theme', settings.theme);
   for (const button of document.querySelectorAll('[data-theme]')) {
     button.setAttribute('aria-pressed', Number(button.dataset.theme) === settings.theme);
@@ -613,14 +686,14 @@ function showSettings() {
   brightness.closest('.control-row').hidden = !adjustable;
   if (adjustable) {
     if (brightness.dataset.setting !== key) {
-      const labels = settings.prism_enabled ? ['低', '中', '高'] : ['低', '中', '高', '自动'];
+      const labels = settings.prism_enabled ? [tr('低', "Low"), tr('中', "Medium"), tr('高', "High")] : [tr('低', "Low"), tr('中', "Medium"), tr('高', "High"), tr('自动', "Auto")];
       brightness.replaceChildren(...labels.map((label, index) => new Option(label, index)));
       brightness.dataset.setting = key;
     }
     brightness.value = settings[key];
   }
   const prism = Object.hasOwn(settings, 'prism_enabled');
-  $('display-title').textContent = prism ? '显示与投影' : '显示';
+  $('display-title').textContent = prism ? tr('显示与投影', "Display and prism") : tr('显示', "Display");
   $('prism-hint').hidden = !prism || !Object.hasOwn(settings, 'prism_brightness_level');
   scale.closest('.control-row').hidden = !prism;
   $('preview-mode').hidden = previewScreen.hidden || !settings.prism_enabled;
@@ -628,8 +701,8 @@ function showSettings() {
   if (!draggingScale) scale.value = settings.prism_viewport_scale;
   $('scale-value').value = `${settings.prism_viewport_scale}%`;
   const optics = [settings.prism_viewport_scale + '%'];
-  if (settings.prism_mirror_h) optics.push('水平镜像');
-  if (settings.prism_mirror_v) optics.push('垂直镜像');
+  if (settings.prism_mirror_h) optics.push(tr('水平镜像', "Flip horizontally"));
+  if (settings.prism_mirror_v) optics.push(tr('垂直镜像', "Flip vertically"));
   $('preview-mode').textContent = optics.join(' · ');
 }
 
@@ -644,7 +717,7 @@ async function api(path, body) {
   const response = await fetch('./api/' + path, options);
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
-    throw Object.assign(new Error(problem.error || '请求失败，请重试。'), { status: response.status, confirm: problem.confirm === true });
+    throw Object.assign(new Error((english ? errors[problem.code] : problem.error) || tr('请求失败，请重试。', "Request failed. Try again.")), { status: response.status, confirm: problem.confirm === true });
   }
   return response.json();
 }
@@ -664,7 +737,7 @@ function pairError(message) {
   }
   for (const input of pairInputs) input.disabled = true;
   $('pair-start').classList.add('primary');
-  $('pair-start').textContent = '重新获取配对码';
+  $('pair-start').textContent = tr('重新获取配对码', "Get a new code");
   setMessage('pair-error', message, true);
 }
 
@@ -674,10 +747,10 @@ function showPairing(revoked = false) {
   challenge = '';
   document.body.dataset.view = 'pairing';
   for (const id of ['pair-digits', 'pair-details', 'board', 'metrics', 'console']) $(id).hidden = true;
-  $('pair-title').textContent = '与鱼缸配对';
-  $('pair-hint').textContent = '点击后，鱼缸屏幕会显示 4 位配对码。配对后浏览器会记住鱼缸。';
+  $('pair-title').textContent = tr('与鱼缸配对', "Pair with TermTank");
+  $('pair-hint').textContent = tr('点击后，鱼缸屏幕会显示 4 位配对码。配对后浏览器会记住鱼缸。', "Get a four-digit code on your tank's screen. This browser will remember your tank.");
   $('pair-revoked').hidden = !revoked;
-  $('pair-start').textContent = '获取配对码';
+  $('pair-start').textContent = tr('获取配对码', "Get pairing code");
   $('pair-start').classList.add('primary');
   $('pairing').hidden = false;
   setMessage('pair-error');
@@ -727,9 +800,9 @@ function specimenCard(id) {
   card.dataset.species = id;
   const fields = Object.fromEntries(['art', 'sprite', 'unknown', 'count', 'name', 'halves', 'cost', 'reason', 'hint', 'unlock', 'add', 'release'].map(
     key => [key, card.querySelector('[data-' + key + ']')]));
-  fields.unlock.onclick = () => sendCommand('creatures/' + id + '/unlock', {}, '已解锁' + fields.name.textContent + '，现在可以投放。');
-  fields.add.onclick = () => sendCommand('creatures/' + id + '/add', {}, '已投放。');
-  fields.release.onclick = () => sendCommand('creatures/' + id + '/release', {}, '已放生。', true);
+  fields.unlock.onclick = () => sendCommand('creatures/' + id + '/unlock', {}, tr('已解锁', "Unlocked ") + fields.name.textContent + tr('，现在可以投放。', ". You can add it now."));
+  fields.add.onclick = () => sendCommand('creatures/' + id + '/add', {}, tr('已投放。', "Added to your tank."));
+  fields.release.onclick = () => sendCommand('creatures/' + id + '/release', {}, tr('已放生。', "Released."), true);
   $('specimens').append(card);
   const specimen = { card, ...fields };
   specimens.set(id, specimen);
@@ -747,21 +820,21 @@ function showCreatures() {
     unknown.hidden = !species.unknown;
     const locked = !species.unlocked && !species.unknown;
     const missing = Math.max(0, species.unlock_cost - creatures.points);
-    count.textContent = species.unknown ? '自动解锁' : locked ? '未解锁' : '缸内 ' + species.count;
-    name.textContent = species.name;
-    halves.textContent = species.unknown ? '' : '每条 ' + species.halves / 2 + ' 格';
-    cost.textContent = locked ? '解锁 ✦ ' + species.unlock_cost : species.cost ? '投放 ✦ ' + species.cost : '';
+    count.textContent = species.unknown ? tr('自动解锁', "Hidden") : locked ? tr('未解锁', "Locked") : tr('缸内 ', "In tank ") + species.count;
+    name.textContent = tr(species.name, species.name_en);
+    halves.textContent = species.unknown ? '' : tr('每条 ', "Space per creature ") + species.halves / 2 + tr(' 格', "");
+    cost.textContent = locked ? tr('解锁 ✦ ', "Unlock ✦ ") + species.unlock_cost : species.cost ? tr('投放 ✦ ', "Add ✦ ") + species.cost : '';
     halves.parentElement.hidden = species.unknown;
     hint.hidden = !species.unknown;
-    hint.textContent = species.hint.replace(/^\[彩蛋\]\s*/, '');
+    hint.textContent = tr(species.hint, species.hint_en).replace(/^\[彩蛋\]\s*/, '');
     reason.hidden = species.unknown;
-    reason.textContent = locked ? (missing ? '还差 ' + missing + ' 点' : '解锁后可投放') : species.reason;
+    reason.textContent = locked ? (missing ? tr('还差 ', "Need ") + missing + tr(' 点', " more ✦") : tr('解锁后可投放', "Unlock to add")) : tr(species.reason, errors[species.reason_code] || '');
     unlock.hidden = !locked;
-    unlock.textContent = '解锁 · ' + species.unlock_cost + ' ✦';
-    unlock.setAttribute('aria-label', '解锁' + species.name + '，消耗 ' + species.unlock_cost + ' 点');
+    unlock.textContent = tr('解锁 · ', "Unlock · ") + species.unlock_cost + ' ✦';
+    unlock.setAttribute('aria-label', tr('解锁', "Unlock ") + name.textContent + tr('，消耗 ', " for ") + species.unlock_cost + tr(' 点', " ✦"));
     add.hidden = release.hidden = !species.unlocked;
-    add.setAttribute('aria-label', '投放' + species.name);
-    release.setAttribute('aria-label', '放生' + species.name);
+    add.setAttribute('aria-label', tr('投放', "Add ") + name.textContent);
+    release.setAttribute('aria-label', tr('放生', "Release ") + name.textContent);
   }
   updateControls();
 }
@@ -814,8 +887,8 @@ async function sendCommand(path, body, success = '', confirmRelease = false) {
   }
 }
 
-$('feed').onclick = () => sendCommand('feed', {}, '已投喂。');
-$('tap').onclick = () => sendCommand('tap', {}, '已敲玻璃。');
+$('feed').onclick = () => sendCommand('feed', {}, tr('已投喂。', "Food added."));
+$('tap').onclick = () => sendCommand('tap', {}, tr('已敲玻璃。', "Tapped the glass."));
 function changeSettings(patch) {
   if (!settings || Object.keys(patch).some(key => !Object.hasOwn(settings, key))) return;
   return sendCommand('settings', patch);
@@ -838,8 +911,8 @@ $('pair-start').onclick = async () => {
     const response = await api('pair/start', {});
     challenge = response.challenge;
     const expires = Date.now() + response.expires_in * 1000;
-    $('pair-title').textContent = '输入鱼缸上的配对码';
-    $('pair-hint').textContent = '看鱼缸屏幕中间的 4 位数字。';
+    $('pair-title').textContent = tr('输入鱼缸上的配对码', "Enter the pairing code");
+    $('pair-hint').textContent = tr('看鱼缸屏幕中间的 4 位数字。', "Look for four digits in the center of your tank's screen.");
     $('pair-revoked').hidden = true;
     $('pair-digits').hidden = $('pair-details').hidden = false;
     $('pair-digits').removeAttribute('data-error');
@@ -847,13 +920,13 @@ $('pair-start').onclick = async () => {
       input.value = '';
       input.disabled = false;
     }
-    button.textContent = '重新获取配对码';
+    button.textContent = tr('重新获取配对码', "Get a new code");
     button.classList.remove('primary');
     setMessage('pair-error');
     const update = () => {
       const remaining = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
-      $('pair-time').textContent = remaining + ' 秒后失效';
-      if (!remaining) pairError('配对码已过期，请重新获取。');
+      $('pair-time').textContent = remaining + tr(' 秒后失效', "s left");
+      if (!remaining) pairError(tr('配对码已过期，请重新获取。', "Code expired. Get a new code."));
     };
     clearInterval(pairTimer);
     pairTimer = setInterval(update, 250);

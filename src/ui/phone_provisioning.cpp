@@ -83,7 +83,7 @@ bool code_available(const ProvisionView& view)
 }
 
 void draw_standalone(Canvas& canvas, const layout::StandalonePhoneLayout& box, const ThemePalette& theme,
-                     std::optional<Pixels> pressed, const ProvisionView& view, ProvisionPage page)
+                     std::optional<Pixels> pressed, const ProvisionView& view, ProvisionPage page, Translation tr)
 {
     using enum StandalonePhonePage;
     const auto screen = standalone_page(view.state, page);
@@ -118,7 +118,7 @@ void draw_standalone(Canvas& canvas, const layout::StandalonePhoneLayout& box, c
 
     canvas.full_view();
     canvas.clear(theme.menu_bg);
-    button(box.back(screen == Code), "phone.back", screen == Code ? "结束配网" : "‹ 返回");
+    button(box.back(screen == Code), "phone.back", screen == Code ? tr("结束配网", "Exit") : tr("‹ 返回", "‹ Back"));
     if (screen == Code) {
         constexpr int quiet_zone = 4;
         const auto area = box.qr_area(view.qr.size);
@@ -133,10 +133,10 @@ void draw_standalone(Canvas& canvas, const layout::StandalonePhoneLayout& box, c
                               {{code, 0}, {code, 0}, {}}, true, false, true});
 #endif
         } else {
-            paint.label(box.content(), view.state == ProvisionState::Closing ? "正在关闭热点" : "正在开启热点…", accent);
+            paint.label(box.content(), view.state == ProvisionState::Closing ? tr("正在关闭热点", "Stopping hotspot") : tr("正在开启热点…", "Starting hotspot..."), accent);
         }
         const auto details = box.details();
-        const auto step = view.joined ? "2 打开网页" : "1 扫码入网";
+        const auto step = view.joined ? tr("2 打开网页", "2 Open page") : tr("1 扫码入网", "1 Scan QR");
         if (code_available(view)) {
 #ifndef ESP_PLATFORM
             describe_control({"phone.details", step, details, true, true});
@@ -145,9 +145,9 @@ void draw_standalone(Canvas& canvas, const layout::StandalonePhoneLayout& box, c
             const bool down = pressed && details.contains(*pressed);
             paint.box(area, true, down, details.draw.radius);
             paint.label({area.x, area.y + 6, area.w, 24}, step, down ? theme.menu_bg : accent);
-            paint.label({area.x, area.y + 30, area.w, 24}, "查看详情 ›", down ? theme.menu_bg : text);
+            paint.label({area.x, area.y + 30, area.w, 24}, tr("查看详情 ›", "Details ›"), down ? theme.menu_bg : text);
         } else {
-            button(details, "phone.details", "请稍候", false, false);
+            button(details, "phone.details", tr("请稍候", "Please wait"), false, false);
         }
         return;
     }
@@ -156,49 +156,49 @@ void draw_standalone(Canvas& canvas, const layout::StandalonePhoneLayout& box, c
     const auto content = box.content();
     switch (screen) {
     case Details: {
-        paint.label(box.title(), view.joined ? "打开配网页" : "加入热点", accent);
+        paint.label(box.title(), view.joined ? tr("打开配网页", "Open setup") : tr("加入热点", "Join Wi-Fi"), accent);
         const auto details = box.details_text();
         char info[48];
         if (view.joined) {
-            line(details, 0, 4, "手机已连接热点", accent);
-            line(details, 1, 4, "未弹出网页请打开", text);
+            line(details, 0, 4, tr("手机已连接热点", "Phone connected"), accent);
+            line(details, 1, 4, tr("未弹出网页请打开", "If needed, open"), text);
             line(details, 2, 4, "192.168.4.1", accent);
         } else {
-            std::snprintf(info, sizeof(info), "热点  %s", view.hotspot.data());
+            std::snprintf(info, sizeof(info), tr("热点  %s", "Wi-Fi  %s"), view.hotspot.data());
             line(details, 0, 4, info, text);
-            std::snprintf(info, sizeof(info), "密码  %s", view.password.data());
+            std::snprintf(info, sizeof(info), tr("密码  %s", "Key  %s"), view.password.data());
             line(details, 1, 4, info, text);
-            line(details, 2, 4, "加入后选 2.4 GHz Wi-Fi", muted);
+            line(details, 2, 4, tr("加入后选 2.4 GHz Wi-Fi", "Then choose 2.4 GHz Wi-Fi"), muted);
         }
-        std::snprintf(info, sizeof(info), "%02d:%02d 后关闭热点", view.remaining / 60, view.remaining % 60);
+        std::snprintf(info, sizeof(info), tr("%02d:%02d 后关闭热点", "Closes in %02d:%02d"), view.remaining / 60, view.remaining % 60);
         line(details, 3, 4, info, muted);
-        button(box.show_code(), "phone.qr", "显示二维码", true);
-        button(box.finish(), "phone.action", "结束配网");
+        button(box.show_code(), "phone.qr", tr("显示二维码", "Show QR"), true);
+        button(box.finish(), "phone.action", tr("结束配网", "Exit"));
         break;
     }
     case Connecting:
-        paint.label(box.title(), "正在连接", accent);
+        paint.label(box.title(), tr("正在连接", "Joining"), accent);
         line(content, 0, 2, view.target.data(), text);
-        line(content, 1, 2, view.associated ? "正在获取地址…" : "正在验证网络密码…", muted);
-        button(box.action(), "phone.action", "取消连接", true);
+        line(content, 1, 2, view.associated ? tr("正在获取地址…", "Getting IP...") : tr("正在验证网络密码…", "Checking password..."), muted);
+        button(box.action(), "phone.action", tr("取消连接", "Cancel"), true);
         break;
     case Connected:
-        paint.label(box.title(), "连接成功", accent);
+        paint.label(box.title(), tr("连接成功", "Connected"), accent);
         line(content, 0, 3, view.target.data(), text);
         line(content, 1, 3, "termtank.local/console/", accent);
-        line(content, 2, 3, "手机请切回原来的网络", muted);
-        button(box.action(), "phone.action", "完成", true);
+        line(content, 2, 3, tr("手机请切回原来的网络", "Reconnect your phone"), muted);
+        button(box.action(), "phone.action", tr("完成", "Done"), true);
         break;
     case Failed:
-        paint.label(box.title(), "连接失败", accent);
+        paint.label(box.title(), tr("连接失败", "Failed"), accent);
         line(content, 0, 2, view.target.data(), text);
-        line(content, 1, 2, provisioning_failure_text(view.failure), error);
-        button(box.action(), "phone.action", "重试", true);
+        line(content, 1, 2, provisioning_failure_text(view.failure, tr), error);
+        button(box.action(), "phone.action", tr("重试", "Retry"), true);
         break;
     case TimedOut:
-        paint.label(box.title(), "配网已结束", accent);
-        paint.label(content, "等待时间已结束", muted);
-        button(box.action(), "phone.restart", "重新开始", true);
+        paint.label(box.title(), tr("配网已结束", "Setup ended"), accent);
+        paint.label(content, tr("等待时间已结束", "Setup timed out"), muted);
+        button(box.action(), "phone.restart", tr("重新开始", "Restart"), true);
         break;
     case Code:
         break;
@@ -255,13 +255,13 @@ ProvisionNavigation standalone_action(const layout::StandalonePhoneLayout& box, 
 
 void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, int h, const ThemePalette& theme,
                              std::optional<Pixels> pressed, const ProvisionView& view, bool keyboard_available,
-                             bool standalone_qr, ProvisionPage page)
+                             bool standalone_qr, ProvisionPage page, Translation tr)
 {
 #ifdef ESP_PLATFORM
     standalone_qr = use_standalone_qr;
 #endif
     if (standalone_qr) {
-        draw_standalone(canvas, {w, h}, theme, pressed, view, page);
+        draw_standalone(canvas, {w, h}, theme, pressed, view, page, tr);
         return;
     }
     const auto box = layout::phone(board, w, h);
@@ -277,9 +277,9 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
     const bool connected = view.state == ProvisionState::Connected;
     const bool result = connected || connecting;
     const bool failed = view.state == ProvisionState::Failed;
-    const char* fallback = !keyboard_available ? "‹ 网络列表" :
-                           box.wide || box.round ? "屏幕上选网络 ›" : "直接在屏幕上选网络 ›";
-    const char* action = connecting ? "取消" : connected ? "完成" : fallback;
+    const char* fallback = !keyboard_available ? tr("‹ 网络列表", "‹ Networks") :
+                           box.wide || box.round ? tr("屏幕上选网络 ›", "On device ›") : tr("直接在屏幕上选网络 ›", "Set up on device ›");
+    const char* action = connecting ? tr("取消", "Cancel") : connected ? tr("完成", "Done") : fallback;
     const auto back = box.back(view.state);
     const auto close = box.close();
     const auto action_geometry = box.action(view.state);
@@ -288,18 +288,18 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
     };
 #ifndef ESP_PLATFORM
     if (control_inspection_active()) {
-        describe_control({"phone.back", box.round ? "‹ 手机配网" : "‹ 返回", back});
+        describe_control({"phone.back", box.round ? tr("‹ 手机配网", "‹ Phone setup") : tr("‹ 返回", "‹ Back"), back});
         describe_control({"phone.close", "×", close});
         describe_control({"phone.action", action, action_geometry});
         if (view.state == ProvisionState::TimedOut) {
-            describe_control({"phone.restart", "重新开启热点", box.restart()});
+            describe_control({"phone.restart", tr("重新开启热点", "Restart hotspot"), box.restart()});
         }
     }
 #endif
     char clock[48]{};
     char password[24]{};
     if (view.password[0]) {
-        std::snprintf(password, sizeof(password), "密码 %s", view.password.data());
+        std::snprintf(password, sizeof(password), tr("密码 %s", "Key %s"), view.password.data());
     }
 
     canvas.full_view();
@@ -308,36 +308,36 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
         const int diameter = std::min(w, h) - 4;
         canvas.round_outline({(w - diameter) / 2, (h - diameter) / 2, diameter, diameter}, diameter / 2,
                              mix565(theme.menu_bg, theme.hud_muted, 145));
-        button(back, "‹ 手机配网", true);
+        button(back, tr("‹ 手机配网", "‹ Phone setup"), true);
     } else {
-        button(back, "‹ 返回");
+        button(back, tr("‹ 返回", "‹ Back"));
         const auto title = at(result ? positions.result_title : positions.title);
         if (box.wide) {
-            small.label_left(title, "手机配网", accent);
+            small.label_left(title, tr("手机配网", "Phone setup"), accent);
         } else {
-            paint.label(title, "手机配网", accent);
+            paint.label(title, tr("手机配网", "Phone setup"), accent);
         }
     }
     button(close, "×");
 
     if (view.state == ProvisionState::TimedOut) {
         const std::string_view cause = view.reason == ProvisionExit::SessionLimit
-            ? "已开启 30 分钟，热点已自动关闭" : "15 分钟没有操作，热点已自动关闭";
+            ? tr("已开启 30 分钟，热点已自动关闭", "30-minute limit reached") : tr("15 分钟没有操作，热点已自动关闭", "Idle for 15 minutes");
         const auto& timeout = positions.timeout;
         if (box.wide) {
-            paint.label_left(at(timeout.heading), "热点已关闭", warning);
+            paint.label_left(at(timeout.heading), tr("热点已关闭", "Hotspot off"), warning);
             small.label_left(at(timeout.reason), cause, text);
-            small.label_left(at(timeout.hint), "重新开启后请扫新二维码", muted);
+            small.label_left(at(timeout.hint), tr("重新开启后请扫新二维码", "Restart and scan the new code"), muted);
         } else {
             if (!box.round) {
                 paint.box(at(positions.card));
             }
             paint.label(at(timeout.icon), "!", warning);
-            paint.label(at(timeout.heading), "热点已关闭", text);
+            paint.label(at(timeout.heading), tr("热点已关闭", "Hotspot off"), text);
             small.label(at(timeout.reason), cause, text);
-            small.label(at(timeout.hint), "重新开启后请扫新二维码", muted);
+            small.label(at(timeout.hint), tr("重新开启后请扫新二维码", "Restart and scan the new code"), muted);
         }
-        button(box.restart(), "重新开启热点", true);
+        button(box.restart(), tr("重新开启热点", "Restart hotspot"), true);
         button(action_geometry, fallback);
         return;
     }
@@ -346,7 +346,7 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
         const auto& page = positions.result;
         const auto target = at(page.target);
         if (box.wide) {
-            paint.label_left(at(page.heading), connected ? "已连上" : "正在连接", accent);
+            paint.label_left(at(page.heading), connected ? tr("已连上", "Connected") : tr("正在连接", "Joining"), accent);
             paint.label_left(target, fitting_prefix(view.target.data(), target.w, font), text);
             if (connected) {
                 const ControlPainter host{&canvas, theme, FontFace::UiLarge3x, pressed};
@@ -354,7 +354,7 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
                 small.label_left(at(page.ip), view.ip.data(), muted);
             } else {
                 small.label_left(at(page.steps[0]), view.associated
-                    ? "1 收到密码  2 已连路由  3 获取地址" : "1 收到密码  2 正在连路由  3 获取地址", text);
+                    ? tr("1 收到密码  2 已连路由  3 获取地址", "1 Password  2 Joined  3 IP") : tr("1 收到密码  2 正在连路由  3 获取地址", "1 Password  2 Joining  3 IP"), text);
                 progress_bar(canvas, at(page.progress), view.elapsed, theme);
             }
             small.label_right(at(page.password), password, muted);
@@ -365,28 +365,28 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
             if (connected) {
                 canvas.round_outline(card, card_radius, accent);
             }
-            paint.label(at(page.heading), connected ? "已连上" : "手机发来的网络", accent);
+            paint.label(at(page.heading), connected ? tr("已连上", "Connected") : tr("手机发来的网络", "Joining"), accent);
             paint.label(target, fitting_prefix(view.target.data(), target.w, font), text);
             if (connected) {
                 const ControlPainter host{&canvas, theme, FontFace::UiLarge3x, pressed};
-                small.label(at(page.console), "网页控制台", muted);
+                small.label(at(page.console), tr("网页控制台", "Web console"), muted);
                 host.label(at(page.address), "termtank.local", text);
                 small.label(at(page.ip), view.ip.data(), muted);
-                small.label(at(page.switch_network), "手机连回这个 Wi-Fi 后打开", muted);
+                small.label(at(page.switch_network), tr("手机连回这个 Wi-Fi 后打开", "Rejoin this Wi-Fi on your phone"), muted);
             } else {
-                small.label(at(page.steps[0]), "1 收到网络名和密码", accent);
-                small.label(at(page.steps[1]), view.associated ? "2 已连接路由器" : "2 正在连接路由器", accent);
-                small.label(at(page.steps[2]), "3 获取地址", view.associated ? accent : muted);
+                small.label(at(page.steps[0]), tr("1 收到网络名和密码", "1 Details received"), accent);
+                small.label(at(page.steps[1]), view.associated ? tr("2 已连接路由器", "2 Connected") : tr("2 正在连接路由器", "2 Connecting"), accent);
+                small.label(at(page.steps[2]), tr("3 获取地址", "3 Getting IP"), view.associated ? accent : muted);
                 progress_bar(canvas, at(page.progress), view.elapsed, theme);
             }
             small.label(at(page.password), password, muted);
         }
         if (connecting) {
-            std::snprintf(clock, sizeof(clock), "%d / 30 秒", view.elapsed);
+            std::snprintf(clock, sizeof(clock), tr("%d / 30 秒", "%d / 30s"), view.elapsed);
         } else if (view.reason == ProvisionExit::Finished) {
-            std::snprintf(clock, sizeof(clock), "热点已关闭");
+            std::snprintf(clock, sizeof(clock), "%s", tr("热点已关闭", "Hotspot off"));
         } else {
-            std::snprintf(clock, sizeof(clock), "热点 %d 秒后关闭", view.remaining);
+            std::snprintf(clock, sizeof(clock), tr("热点 %d 秒后关闭", "Closes in %ds"), view.remaining);
         }
         const auto status = at(page.countdown);
         if (box.wide) {
@@ -403,7 +403,7 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
     }
     if (!view.qr.size || view.state == ProvisionState::Closing) {
         const auto message = at(positions.opening);
-        paint.label(message, view.state == ProvisionState::Closing ? "正在关闭热点" : "正在扫描并开启热点", accent);
+        paint.label(message, view.state == ProvisionState::Closing ? tr("正在关闭热点", "Stopping hotspot") : tr("正在扫描并开启热点", "Starting hotspot..."), accent);
         button(action_geometry, fallback);
         return;
     }
@@ -417,9 +417,9 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
     small.label(secret, password, muted);
 
     const std::array<const char*, 3> steps{
-        view.joined ? "已加入热点" : "扫码加入",
-        "打开配网页",
-        failed ? provisioning_failure_text(view.failure) : "在手机上选网络",
+        view.joined ? tr("已加入热点", "Joined") : tr("扫码加入", "Scan to join"),
+        tr("打开配网页", "Open setup"),
+        failed ? provisioning_failure_text(view.failure, tr) : tr("在手机上选网络", "Pick Wi-Fi"),
     };
     for (unsigned i = 0; i < steps.size(); ++i) {
         const bool selected = view.joined ? i == 1 : i == 0;
@@ -427,7 +427,7 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
         if (box.wide || box.round) {
             const auto step = box.step(i);
             small.box(step, selected, false, 14);
-            const std::string_view label = bad && view.failure == ProvisionFailure::NotFound ? "找不到网络" : steps[i];
+            const std::string_view label = bad && view.failure == ProvisionFailure::NotFound ? tr("找不到网络", "Not found") : steps[i];
             auto label_area = step;
             if (view.joined && i == 0) {
                 check_mark(canvas, {step.x + 13, center_y(step)}, accent);
@@ -448,15 +448,15 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
         const auto label = box.step_text(positions.step_label, i);
         small.label_left(label, fitting_prefix(steps[i], label.w, small.font), bad ? error : selected ? accent : text);
         const std::array<const char*, 3> help{
-            view.joined ? "第 1 步已完成" : "相机扫码或手动输入密码",
-            view.joined ? "没弹出就扫左边的码" : "没弹出就访问 192.168.4.1",
-            failed ? "请在手机上重试" : "输完密码鱼缸自动连接",
+            view.joined ? tr("第 1 步已完成", "Phone connected") : tr("相机扫码或手动输入密码", "Scan or type the key"),
+            view.joined ? tr("没弹出就扫左边的码", "Or scan the code") : tr("没弹出就访问 192.168.4.1", "Or go to 192.168.4.1"),
+            failed ? tr("请在手机上重试", "Retry on your phone") : tr("输完密码鱼缸自动连接", "Enter your password"),
         };
         const auto detail = box.step_text(positions.step_detail, i);
         small.label_left(detail, fitting_prefix(help[i], detail.w, small.font), muted);
     }
 
-    const char* countdown = view.joined ? "%u 台手机 · %02d:%02d 后关闭" : "等待手机 · %02d:%02d 后关闭";
+    const char* countdown = view.joined ? tr("%u 台手机 · %02d:%02d 后关闭", "Joined %u · %02d:%02d left") : tr("等待手机 · %02d:%02d 后关闭", "Waiting · %02d:%02d left");
     if (view.joined) {
         std::snprintf(clock, sizeof(clock), countdown, view.phones, view.remaining / 60, view.remaining % 60);
     } else {
@@ -472,7 +472,7 @@ void draw_phone_provisioning(Canvas& canvas, const BoardProfile& board, int w, i
     }
     if (failed && view.failure == ProvisionFailure::NotFound && (box.wide || box.round)) {
         const auto hint = at(positions.band_hint);
-        small.label(hint, "仅支持 2.4 GHz", error);
+        small.label(hint, tr("仅支持 2.4 GHz", "2.4 GHz only"), error);
     }
     button(action_geometry, fallback);
 }

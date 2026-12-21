@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/language.h"
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -57,7 +59,12 @@ private:
 std::array<char, 14> provisioning_name(std::span<const uint8_t, 6> mac);
 std::array<char, 9> provisioning_password(std::span<const uint8_t, 8> random);
 std::string wifi_join_payload(std::string_view name, std::string_view password);
-const char* provisioning_credential_error(std::string_view ssid, std::string_view password);
-const char* provisioning_failure_text(ProvisionFailure failure);
+struct CredentialError {
+    const char* code;
+    const char* message;
+};
+
+const CredentialError* provisioning_credential_error(std::string_view ssid, std::string_view password);
+const char* provisioning_failure_text(ProvisionFailure failure, Translation tr = {Language::Chinese});
 
 }
