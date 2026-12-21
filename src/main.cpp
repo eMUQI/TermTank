@@ -102,13 +102,9 @@ struct FrameTimings {
 
 void wait_for_frame(int64_t until)
 {
-    const int64_t remaining = until - esp_timer_get_time();
-    if (remaining > 0) {
-        const auto ticks = pdMS_TO_TICKS(remaining / 1000);
-        if (ticks > 0) {
-            vTaskDelay(ticks);
-        }
-    }
+    const int64_t remaining = std::max<int64_t>(0, until - esp_timer_get_time());
+    // Block for at least one tick so the idle task can run even when every frame is late.
+    vTaskDelay(std::max<TickType_t>(1, pdMS_TO_TICKS(remaining / 1000)));
 }
 
 [[gnu::noinline]] bool restore_aquarium(Storage& storage, Settings& settings, Ecosystem& ecosystem,
