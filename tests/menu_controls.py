@@ -519,6 +519,18 @@ def check_system(sim):
             sim.tap(up)
             sim.tap(down)
         check_reversible(sim, up, down, sim.region(landmark), label, minimum_green=green)
+        if field == "timezone":
+            initial = sim.controls()[landmark]["label"]
+            sim.tap(up)
+            sim.tap("clock.timezone_cancel")
+            assert sim.controls()[landmark]["label"] == initial
+            sim.tap(up)
+            preview = sim.controls()[landmark]["label"]
+            sim.tap("clock.timezone_apply")
+            assert sim.controls()[landmark]["label"] == preview != initial
+            sim.tap(down)
+            sim.tap("clock.timezone_apply")
+            assert sim.controls()[landmark]["label"] == initial
         if separate:
             sim.tap("menu.back")
     sim.tap("menu.back")

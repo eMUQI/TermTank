@@ -216,27 +216,29 @@ std::string wifi_join_payload(std::string_view name, std::string_view password)
     return text;
 }
 
-const char* provisioning_credential_error(std::string_view ssid, std::string_view password)
+const CredentialError* provisioning_credential_error(std::string_view ssid, std::string_view password)
 {
     if (ssid.empty() || ssid.size() > 32 || ssid.find('\0') != ssid.npos) {
-        return "网络名须为 1–32 字节";
+        static constexpr CredentialError error{"ssid", "网络名须为 1–32 字节"};
+        return &error;
     }
     if ((!password.empty() && (password.size() < 8 || password.size() > 63)) ||
         password.find('\0') != password.npos) {
-        return "密码须为 8–63 字节，开放网络可留空";
+        static constexpr CredentialError error{"password", "密码须为 8–63 字节，开放网络可留空"};
+        return &error;
     }
     return nullptr;
 }
 
-const char* provisioning_failure_text(ProvisionFailure failure)
+const char* provisioning_failure_text(ProvisionFailure failure, Translation tr)
 {
     switch (failure) {
     case ProvisionFailure::None: return "";
-    case ProvisionFailure::Password: return "密码错误";
-    case ProvisionFailure::NotFound: return "找不到网络，请确认已开启 2.4 GHz";
-    case ProvisionFailure::Timeout: return "连接超时";
-    case ProvisionFailure::Save: return "网络保存失败";
-    case ProvisionFailure::Connection: return "连接失败";
+    case ProvisionFailure::Password: return tr("密码错误", "Wrong password");
+    case ProvisionFailure::NotFound: return tr("找不到网络，请确认已开启 2.4 GHz", "Not found · 2.4 GHz only");
+    case ProvisionFailure::Timeout: return tr("连接超时", "Timed out");
+    case ProvisionFailure::Save: return tr("网络保存失败", "Save failed");
+    case ProvisionFailure::Connection: return tr("连接失败", "Failed");
     }
     return "";
 }

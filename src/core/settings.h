@@ -4,6 +4,7 @@
 
 #include "board_description.h"
 #include "features.h"
+#include "language.h"
 
 namespace tt {
 
@@ -21,7 +22,8 @@ struct Settings {
     bool sonar_visible = true;
     bool clock_enabled{};
     bool ntp_enabled{};
-    int8_t utc_half_hours = 16;
+    Language language = Language::Chinese;
+    int16_t utc_offset_minutes = 8 * 60;
     uint16_t clock_minutes = 12 * 60;
     uint8_t brightness_level = kAutomaticBrightnessLevel;
     uint8_t prism_brightness_level = 1;

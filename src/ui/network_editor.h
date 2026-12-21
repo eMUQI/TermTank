@@ -5,6 +5,7 @@
 
 #include "board_description.h"
 #include "core/features.h"
+#include "core/language.h"
 #include "phone_provisioning.h"
 #include "render/canvas_rgb565.h"
 #include "theme_palettes.h"
@@ -15,7 +16,7 @@ namespace tt {
 namespace layout { struct NetworkLayout; }
 struct ControlPainter;
 
-const char* network_label(NetworkClockStatus status);
+const char* network_label(NetworkClockStatus status, Translation tr);
 
 class NetworkEditor {
 public:
@@ -28,7 +29,7 @@ public:
     const char* password() const { return password_.data(); }
 
     void draw(Canvas& canvas, const BoardProfile& board, int w, int h, const ThemePalette& theme,
-              std::optional<Pixels> pressed) const;
+              std::optional<Pixels> pressed, Translation tr) const;
     Action tap(Pixels start, Pixels end, const BoardProfile& board, int w, int h);
 
 private:
@@ -58,7 +59,7 @@ public:
     void close();
     void update(bool keyboard_available);
     void draw(Canvas& canvas, const BoardProfile& board, int w, int h, const ThemePalette& theme,
-              std::optional<Pixels> press_start, std::optional<Pixels> pressed, const Features& features) const;
+              std::optional<Pixels> press_start, std::optional<Pixels> pressed, const Features& features, Translation tr) const;
     void set_console_status(bool enabled, unsigned paired);
     std::optional<bool> take_console_enabled();
     bool take_clear_pairing();
@@ -67,13 +68,13 @@ public:
 private:
 #ifndef ESP_PLATFORM
     void describe_controls(const layout::NetworkLayout& box, std::optional<Pixels> press_start,
-                           std::optional<Pixels> pressed, bool keyboard_available) const;
+                           std::optional<Pixels> pressed, bool keyboard_available, Translation tr) const;
 #endif
 
     void draw_compact(Canvas& canvas, const layout::NetworkLayout& box, const ThemePalette& theme,
-                      std::optional<Pixels> press_start, std::optional<Pixels> pressed) const;
+                      std::optional<Pixels> press_start, std::optional<Pixels> pressed, Translation tr) const;
     void draw_console_status(const layout::NetworkLayout& box, const ControlPainter& paint,
-                             const ControlPainter& small) const;
+                             const ControlPainter& small, Translation tr) const;
     enum class ConnectionCard { PhoneFailed, Joining, Unsaved, Saved, Failed };
     ConnectionCard connection_card() const;
     Navigation handle_phone_action(ProvisionNavigation action);

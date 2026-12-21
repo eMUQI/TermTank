@@ -16,6 +16,8 @@ constexpr std::string_view digits = "0123456789abcdef";
 constexpr int64_t pair_lifetime = 60'000'000;
 constexpr unsigned pair_attempts = 5;
 
+constexpr int no_change = -1000;
+
 struct SettingField {
     std::string_view key;
     int min;
@@ -43,20 +45,22 @@ constexpr std::array fields{
     SettingField{"prism_viewport_scale", 70, 100, 5, false, &Features::prism},
     SettingField{"sonar_visible", 0, 1, 1, true, &Features::sonar},
     SettingField{"smart_night", 0, 1, 1, true, &Features::smart_night},
+    SettingField{"language", 0, 1, 1},
+    SettingField{"utc_offset_minutes", -720, 840, 15},
 };
 
 std::array<int, fields.size()> read_settings(const Settings& settings)
 {
     return {settings.theme, settings.brightness_level, settings.prism_brightness_level, settings.clock_enabled,
             settings.prism_enabled, settings.prism_mirror_h, settings.prism_mirror_v, settings.prism_viewport_scale,
-            settings.sonar_visible, settings.smart_night};
+            settings.sonar_visible, settings.smart_night, static_cast<int>(settings.language), settings.utc_offset_minutes};
 }
 
 void write_settings(Settings& settings, const std::array<int, fields.size()>& patch)
 {
     auto values = read_settings(settings);
     for (size_t i = 0; i < values.size(); ++i) {
-        if (patch[i] >= 0) {
+        if (patch[i] != no_change) {
             values[i] = patch[i];
         }
     }
@@ -70,6 +74,8 @@ void write_settings(Settings& settings, const std::array<int, fields.size()>& pa
     settings.prism_viewport_scale = values[7];
     settings.sonar_visible = values[8];
     settings.smart_night = values[9];
+    settings.language = static_cast<Language>(values[10]);
+    settings.utc_offset_minutes = static_cast<int16_t>(values[11]);
 }
 
 struct JsonObject {
@@ -114,7 +120,7 @@ struct JsonObject {
 bool parse_settings(std::string_view body, std::array<int, fields.size()>& patch)
 {
     JsonObject json{body};
-    patch.fill(-1);
+    patch.fill(no_change);
     if (!json.take('{')) {
         return false;
     }
@@ -128,7 +134,7 @@ bool parse_settings(std::string_view body, std::array<int, fields.size()>& patch
             return false;
         }
         auto& value = patch[field - fields.begin()];
-        if (value >= 0) {
+        if (value != no_change) {
             return false;
         }
         json.whitespace();
@@ -146,7 +152,8 @@ bool parse_settings(std::string_view body, std::array<int, fields.size()>& patch
             const auto* first = json.remaining.data();
             const auto [end, error] = std::from_chars(first, first + json.remaining.size(), value);
             if (error != std::errc{} || value < field->min || value > field->max ||
-                (end - first > 1 && *first == '0') || (value - field->min) % field->step) {
+                (end - first > 1 && *first == '0') || (end - first > 2 && first[0] == '-' && first[1] == '0') ||
+                (value - field->min) % field->step) {
                 return false;
             }
             json.remaining.remove_prefix(end - first);
@@ -199,9 +206,25 @@ bool equal_token(const ConsoleToken& expected, std::string_view token)
     return mismatch == 0 && expected[0] != 0;
 }
 
-ConsoleResponse error(int status, const char* text)
+const char* stock_code(FishStock stock)
 {
-    return {status, std::string{R"({"error":")"} + text + R"("})"};
+    switch (stock) {
+    case FishStock::Locked: return "locked";
+    case FishStock::VolumeLimit: return "space";
+    case FishStock::CountLimit: return "full";
+    case FishStock::InsufficientPoints: return "points";
+    default: return "";
+    }
+}
+
+ConsoleResponse error(int status, const char* code, const char* text)
+{
+    std::string body = R"({"code":")";
+    body += code;
+    body += R"(","error":)";
+    append_json_string(body, text);
+    body += '}';
+    return {status, std::move(body)};
 }
 
 ConsoleResponse settings_json(const Settings& settings, const Features& features)
@@ -249,6 +272,12 @@ ConsoleResponse creatures_json(const ConsoleStatus& status)
                       unlocked || unknown ? 0u : def.unlock_cost);
         json += row;
         append_json_string(json, unknown ? def.lore_hint : "");
+        json += R"(,"name_en":)";
+        append_json_string(json, unknown ? "Mystery" : def.name_en);
+        json += R"(,"hint_en":)";
+        append_json_string(json, unknown ? def.lore_en : "");
+        json += R"(,"reason_code":)";
+        append_json_string(json, stock_code(creature.stock));
         json += '}';
     }
     json += "]}";
@@ -359,19 +388,19 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
     {
         const std::lock_guard lock(mutex_);
         if (!available()) {
-            return error(503, "网页控制台暂不可用");
+            return error(503, "unavailable", "网页控制台暂不可用");
         }
         if (!bootstrap && !authorized_locked(request.token)) {
-            return error(401, "请先配对");
+            return error(401, "pair_required", "请先配对");
         }
         status = snapshot_;
         features = features_;
     }
     if (request.path.size() > max_path || request.body.size() > max_body) {
-        return error(400, "请求过长");
+        return error(400, "too_long", "请求过长");
     }
     if (!status.board) {
-        return error(503, "鱼缸正在启动");
+        return error(503, "starting", "鱼缸正在启动");
     }
     if (request.method == "GET") {
         if (request.path == "/api/status") {
@@ -391,7 +420,7 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
         if (request.path == "/api/pair") {
             command.action = Action::Pair;
             return parse_pair(request.body, command.challenge, command.code)
-                ? enqueue(command) : error(400, "配对请求无效");
+                ? enqueue(command) : error(400, "invalid_pair", "配对请求无效");
         }
         std::ranges::copy(request.token, command.token.begin());
         if (request.path == "/api/feed" || request.path == "/api/tap") {
@@ -404,7 +433,7 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
             unsigned id;
             const auto [end, status] = std::from_chars(route.data(), route.data() + route.size(), id);
             if (status != std::errc{} || id >= SPECIES_COUNT) {
-                return error(404, "物种不存在");
+                return error(404, "not_found", "物种不存在");
             }
             const std::string_view action{end, route.data() + route.size()};
             command.species = static_cast<SpeciesId>(id);
@@ -421,24 +450,24 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
                 if (!request.body.empty()) {
                     JsonObject json{request.body};
                     if (!json.take('{')) {
-                        return error(400, "确认参数无效");
+                        return error(400, "invalid_confirmation", "确认参数无效");
                     }
                     if (!json.take('}')) {
                         if (json.string() != "confirm" || !json.take(':')) {
-                            return error(400, "确认参数无效");
+                            return error(400, "invalid_confirmation", "确认参数无效");
                         }
                         json.whitespace();
                         if (!json.remaining.starts_with("true")) {
-                            return error(400, "确认参数无效");
+                            return error(400, "invalid_confirmation", "确认参数无效");
                         }
                         json.remaining.remove_prefix(4);
                         if (!json.take('}')) {
-                            return error(400, "确认参数无效");
+                            return error(400, "invalid_confirmation", "确认参数无效");
                         }
                         command.confirmed = true;
                     }
                     if (!json.finished()) {
-                        return error(400, "确认参数无效");
+                        return error(400, "invalid_confirmation", "确认参数无效");
                     }
                 }
                 return enqueue(command);
@@ -447,28 +476,28 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
         if (request.path == "/api/settings") {
             command.action = Action::Settings;
             return parse_settings(request.body, command.settings)
-                ? enqueue(command) : error(400, "设置值无效");
+                ? enqueue(command) : error(400, "invalid_setting", "设置值无效");
         }
     }
-    return error(404, "接口不存在");
+    return error(404, "unknown_request", "接口不存在");
 }
 
 ConsoleResponse WebConsole::enqueue(const Command& command)
 {
     const std::lock_guard lock(mutex_);
     if (!available()) {
-        return error(503, "网页控制台暂不可用");
+        return error(503, "unavailable", "网页控制台暂不可用");
     }
     if (command.action == Action::Settings) {
         for (size_t i = 0; i < fields.size(); ++i) {
-            if (command.settings[i] >= 0 && !fields[i].available(features_)) {
-                return error(409, "当前设备不支持此设置");
+            if (command.settings[i] != no_change && !fields[i].available(features_)) {
+                return error(409, "unsupported", "当前设备不支持此设置");
             }
         }
     }
     const auto slot = std::ranges::find(slots_, SlotState::Free, &Slot::state);
     if (slot == slots_.end()) {
-        return error(503, "请求队列已满");
+        return error(503, "busy", "请求队列已满");
     }
     if (++next_ticket_ == 0) {
         ++next_ticket_;
@@ -484,37 +513,38 @@ ConsoleResponse WebConsole::wait(uint32_t ticket)
     std::unique_lock lock(mutex_);
     const auto slot = std::ranges::find(slots_, ticket, &Slot::ticket);
     if (slot == slots_.end() || slot->state == SlotState::Free) {
-        return error(503, "请求已失效");
+        return error(503, "expired", "请求已失效");
     }
     if (!completed_.wait_for(lock, std::chrono::seconds(1), [&] { return slot->state == SlotState::Done; })) {
         slot->state = slot->state == SlotState::Applied ? SlotState::Free : SlotState::Cancelled;
-        return error(503, "设备未及时响应");
+        return error(503, "timeout", "设备未及时响应");
     }
     const auto reply = *slot;
     slot->state = SlotState::Free;
     lock.unlock();
     if (reply.result == Result::Unauthorized) {
-        return error(401, "配对码无效、已过期或配对已撤销");
+        return error(401, "invalid_code", "配对码无效、已过期或配对已撤销");
     }
     if (reply.result == Result::Unavailable) {
-        return error(503, "网页控制台暂不可用");
+        return error(503, "unavailable", "网页控制台暂不可用");
     }
     if (reply.result == Result::StorageFailed) {
-        return error(503, "无法保存配对");
+        return error(503, "save_failed", "无法保存配对");
     }
     if (reply.result == Result::HiddenAquarium) {
-        return error(409, "请返回鱼缸画面");
+        return error(409, "menu_open", "请返回鱼缸画面");
     }
     if (reply.result == Result::UnlockRejected) {
-        return error(409, TT_SPECIES[reply.command.species].is_hidden_egg ? "达成条件后自动解锁" : "点数不足");
+        return TT_SPECIES[reply.command.species].is_hidden_egg
+            ? error(409, "secret", "达成条件后自动解锁") : error(409, "points", "点数不足");
     }
     if (reply.result == Result::StockRejected) {
         char reason[80];
         Ecosystem::format_fish_stock(reply.stock, reply.command.species, reason, sizeof(reason));
-        return error(409, reason);
+        return error(409, stock_code(reply.stock), reason);
     }
     if (reply.result == Result::ConfirmRelease) {
-        return {409, R"({"error":"请确认放生","confirm":true})"};
+        return {409, R"({"code":"confirm_release","error":"请确认放生","confirm":true})"};
     }
     const std::string_view token{reply.reply.data(), reply.reply.size()};
     if (reply.command.action == Action::PairStart) {

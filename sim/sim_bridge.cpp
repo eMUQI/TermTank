@@ -561,6 +561,9 @@ struct Simulator {
         menu = {};
         battery_preset = 0;
         menu.set_features(features);
+        if (storage_handle_ready && storage.needs_language_setup()) {
+            menu.begin_language_setup();
+        }
         menu.set_provisioning(provisioning);
         menu.set_console_status(console_enabled, console.paired_count());
         companion = {};
@@ -618,7 +621,11 @@ struct Simulator {
             enable_console(*requested);
         }
         app->update_console(console, console_enabled, provisioning.busy(), true, console_now());
-        const bool settings_changed = app->apply_settings();
+        const bool setup_completed = menu.take_language_setup_completed();
+        if (setup_completed) {
+            storage.complete_language_setup(settings.language);
+        }
+        const bool settings_changed = app->apply_settings() || setup_completed;
         app->update_clock_layout();
         app->confirm_feed();
         companion.update(now_us, !menu.visible(), ecosystem);
@@ -941,7 +948,7 @@ int sim_controls(tt::SimControl* controls, int capacity, bool measure_text)
             state.inspection_canvas = std::make_unique<Canvas>(state.inspection_pixels.data(), state.width, state.height);
         }
         state.menu.draw(*state.inspection_canvas, profile, state.width, state.height, state.ecosystem, state.settings,
-                        state.clock.known_minutes(state.now_us, state.settings.utc_half_hours), state.network);
+                        state.clock.known_minutes(state.now_us, state.settings.utc_offset_minutes), state.network);
     } else if (state.features.touch && !state.settings.prism_enabled) {
         const auto menu = aquarium_menu_hotzone(profile, state.width, state.height);
         describe_control({"aquarium.menu", {}, {{menu, 0}, {menu, 0}, {}}});

@@ -173,17 +173,17 @@ inline constexpr NetworkPositions wide_network{
 };
 
 inline constexpr NetworkPositions compact_network{
-    .back = compact_square::back, .close = compact_square::close,
-    .title = compact_square::title, .console_title = compact_square::title,
-    .current = {8, 66, 224, 44}, .forget = compact_square::left_bottom,
-    .forget_failed = compact_square::left_bottom, .retry = {168, 67, 64, 40},
-    .refresh = compact_square::left_bottom, .rescan = compact_square::left_bottom,
-    .manual = {124, 113, 108, 56}, .phone = {8, 113, 108, 56},
-    .list_label = {8, 67, 224, 30}, .list = {8, 69, 224, 100}, .console_link = compact_square::right_bottom,
+    .back = {8, 4, 64, 54}, .close = {168, 4, 64, 54},
+    .title = {74, 4, 92, 54}, .console_title = {74, 4, 92, 54},
+    .current = {8, 58, 224, 38}, .forget = {8, 192, 108, 44},
+    .forget_failed = {8, 192, 108, 44}, .retry = {168, 59, 64, 36},
+    .refresh = {8, 175, 80, 61}, .rescan = {8, 175, 80, 61},
+    .manual = {8, 144, 224, 44}, .phone = {96, 175, 136, 61},
+    .list_label = {8, 67, 224, 30}, .list = {8, 64, 224, 105}, .console_link = {124, 192, 108, 44},
     .console_toggle = {8, 116, 224, 53}, .console_address = {8, 66, 224, 48},
     .console_clear = compact_square::bottom, .modal = {10, 69, 220, 100},
     .rows = 2, .modal_button_height = 61, .modal_button_padding = 0,
-    .console_label_width = 0, .modal_host_offset = 0, .row_pitch = 51, .row_gap = 3,
+    .console_label_width = 0, .modal_host_offset = 0, .row_pitch = 54, .row_gap = 3,
 };
 
 struct NetworkLayout {
@@ -212,7 +212,7 @@ struct NetworkLayout {
     PixelRect manual() const { return scaled(scale, positions.manual); }
     PixelRect compact_setup(bool saved) const
     {
-        return saved ? scaled(scale, positions.phone) : scale.rect(8, 110, 224, 61);
+        return saved ? scale.rect(8, 96, 224, 44) : scale.rect(8, 110, 224, 61);
     }
     PixelRect open_networks(bool saved) const
     {

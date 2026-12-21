@@ -995,10 +995,10 @@ Vec Ecosystem::weed_point(const Seaweed& weed, float fraction) const
     return {weed.base.x + sway * character_cell_.x * 1.35f * growth + bend, y};
 }
 
-void Ecosystem::set_local_day(uint32_t day)
+void Ecosystem::set_local_day(uint32_t day, bool offset_changed)
 {
     if (day != 0) {
-        if (local_day_ != 0 && local_day_ != day) {
+        if (!offset_changed && local_day_ != 0 && local_day_ != day) {
             reset_today_feed_count();
         }
         local_day_ = day;
@@ -1116,17 +1116,18 @@ FishStock Ecosystem::stock_fish(SpeciesId species)
     return result;
 }
 
-void Ecosystem::format_fish_stock(FishStock result, SpeciesId species, char* buffer, size_t size)
+void Ecosystem::format_fish_stock(FishStock result, SpeciesId species, char* buffer, size_t size, Translation tr)
 {
     if (result == FishStock::VolumeLimit) {
-        std::snprintf(buffer, size, "空间不够放%s", TT_SPECIES[species].name_cn);
+        std::snprintf(buffer, size, tr("空间不够放%s", "No room for %s"),
+                      tr(TT_SPECIES[species].name_cn, TT_SPECIES[species].name_en));
         return;
     }
     const char* message = "";
     switch (result) {
-    case FishStock::Locked: message = "物种尚未解锁"; break;
-    case FishStock::CountLimit: message = "鱼缸已满"; break;
-    case FishStock::InsufficientPoints: message = "点数不足"; break;
+    case FishStock::Locked: message = tr("物种尚未解锁", "Still locked"); break;
+    case FishStock::CountLimit: message = tr("鱼缸已满", "Tank full"); break;
+    case FishStock::InsufficientPoints: message = tr("点数不足", "Not enough points"); break;
     default: break;
     }
     std::snprintf(buffer, size, "%s", message);

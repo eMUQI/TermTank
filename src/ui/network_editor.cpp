@@ -67,27 +67,25 @@ bool failed_connection(NetworkClockStatus status)
            status == NetworkClockStatus::SaveFailed || status == NetworkClockStatus::Error;
 }
 
-constexpr char band_hint[] = "设备只支持 2.4 GHz";
-constexpr char router_hint[] = "请确认路由器开了 2.4 GHz";
 
 }
 
-const char* network_label(NetworkClockStatus status)
+const char* network_label(NetworkClockStatus status, Translation tr)
 {
     switch (status) {
-    case NetworkClockStatus::Off: return "已关闭";
-    case NetworkClockStatus::NoSavedNetwork: return "未配置";
-    case NetworkClockStatus::Connecting: return "连接中";
-    case NetworkClockStatus::Connected: return "已连接";
-    case NetworkClockStatus::Syncing: return "校时中";
-    case NetworkClockStatus::Synchronized: return "已校时";
-    case NetworkClockStatus::AuthenticationFailed: return "请确认密码";
-    case NetworkClockStatus::NetworkNotFound: return "找不到网络";
-    case NetworkClockStatus::SaveFailed: return "保存失败";
-    case NetworkClockStatus::SyncFailed: return "校时失败";
-    case NetworkClockStatus::Error: return "连接失败";
+    case NetworkClockStatus::Off: return tr("已关闭", "Off");
+    case NetworkClockStatus::NoSavedNetwork: return tr("未配置", "Not set up");
+    case NetworkClockStatus::Connecting: return tr("连接中", "Joining");
+    case NetworkClockStatus::Connected: return tr("已连接", "Online");
+    case NetworkClockStatus::Syncing: return tr("校时中", "Syncing");
+    case NetworkClockStatus::Synchronized: return tr("已校时", "Synced");
+    case NetworkClockStatus::AuthenticationFailed: return tr("请确认密码", "Check password");
+    case NetworkClockStatus::NetworkNotFound: return tr("找不到网络", "Not found");
+    case NetworkClockStatus::SaveFailed: return tr("保存失败", "Save failed");
+    case NetworkClockStatus::SyncFailed: return tr("校时失败", "Sync failed");
+    case NetworkClockStatus::Error: return tr("连接失败", "Failed");
     }
-    return "连接失败";
+    return tr("连接失败", "Failed");
 }
 
 void NetworkEditor::open(const NetworkAccessPoint* ap)
@@ -122,7 +120,7 @@ void NetworkEditor::type(char character)
 }
 
 void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h, const ThemePalette& theme,
-                         std::optional<Pixels> pressed) const
+                         std::optional<Pixels> pressed, Translation tr) const
 {
     const auto box = keyboard(board, w, h);
     const auto font = board.ui.compact ? FontFace::UiSmall : FontFace::UiLarge;
@@ -139,9 +137,9 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
         const auto report = [&](std::string_view id, std::string_view label, PixelRect area, bool enabled = true) {
             describe_control({id, label, box.control(area), true, enabled});
         };
-        report("keyboard.ssid", "网络名", box.name(), !locked_);
-        report("keyboard.password", "密码", box.password());
-        report("keyboard.toggle_password", show_password_ ? "隐藏" : "显示", box.show());
+        report("keyboard.ssid", tr("网络名", "SSID"), box.name(), !locked_);
+        report("keyboard.password", tr("密码", "Password"), box.password());
+        report("keyboard.toggle_password", show_password_ ? tr("隐藏", "Hide") : tr("显示", "Show"), box.show());
         for (unsigned i = 0; i < character_pages[page_].size(); ++i) {
             const char symbol = letter_on_page(page_, i, uppercase_);
             char id[24];
@@ -150,11 +148,11 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
         }
         report("keyboard.previous", "‹", box.tool(Previous));
         report("keyboard.next", "›", box.tool(Next));
-        report("keyboard.case", uppercase_ ? "小写" : "大写", box.tool(Case));
-        report("keyboard.space", "空格", box.tool(Space));
-        report("keyboard.delete", "删除", box.tool(Delete));
-        report("keyboard.back", "返回", box.form(false));
-        report("keyboard.connect", "连接", box.form(true), valid());
+        report("keyboard.case", uppercase_ ? tr("小写", "abc") : tr("大写", "ABC"), box.tool(Case));
+        report("keyboard.space", tr("空格", "Space"), box.tool(Space));
+        report("keyboard.delete", tr("删除", "Del"), box.tool(Delete));
+        report("keyboard.back", tr("返回", "Back"), box.form(false));
+        report("keyboard.connect", tr("连接", "Join"), box.form(true), valid());
     }
 #endif
 
@@ -165,10 +163,10 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
         paint.signal({name.x, center_y(name) - 9, 24, 18}, signal_);
         name.x += 33;
         name.w -= 66;
-        small.label_right(box.name(), "加密  ", muted);
+        small.label_right(box.name(), tr("加密  ", "Lock  "), muted);
     } else {
-        small.label_left(name, "网络名", muted);
-        const int pad = Canvas::measure("网络名", small.font).x + 12;
+        small.label_left(name, tr("网络名", "SSID"), muted);
+        const int pad = Canvas::measure(tr("网络名", "SSID"), small.font).x + 12;
         name.x += pad;
         name.w -= pad;
     }
@@ -192,9 +190,9 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
     if (password_[0]) {
         paint.label_left(password_box, password_tail(show_password_ ? password() : masked, password_box.w, font), theme.hud_text);
     } else {
-        small.label_left(password_box, "密码  点此输入", muted);
+        small.label_left(password_box, tr("密码  点此输入", "Enter password"), muted);
     }
-    paint.button(box.show(), show_password_ ? "隐藏" : "显示", show_password_, false, radius);
+    paint.button(box.show(), show_password_ ? tr("隐藏", "Hide") : tr("显示", "Show"), show_password_, false, radius);
 
     for (unsigned i = 0; i < character_pages[page_].size(); ++i) {
         const char symbol = letter_on_page(page_, i, uppercase_);
@@ -202,34 +200,34 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
     }
     paint.button(box.tool(Previous), "‹", false, false, radius);
     paint.button(box.tool(Next), "›", false, false, radius);
-    paint.button(box.tool(Case), uppercase_ ? "小写" : "大写", false, false, radius);
-    paint.button(box.tool(Space), "空格", false, false, radius);
-    paint.button(box.tool(Delete), "删除", false, false, radius);
+    paint.button(box.tool(Case), uppercase_ ? tr("小写", "abc") : tr("大写", "ABC"), false, false, radius);
+    (box.round && tr.language == Language::English ? small : paint).button(box.tool(Space), tr("空格", "Space"), false, false, radius);
+    paint.button(box.tool(Delete), tr("删除", "Del"), false, false, radius);
 
-    paint.button(box.form(false), "返回", false, false, radius);
+    paint.button(box.form(false), tr("返回", "Back"), false, false, radius);
     auto connect = paint;
     if (!valid()) {
         connect.pressed.reset();
     }
-    connect.button(box.form(true), "连接", valid(), !valid(), radius);
+    connect.button(box.form(true), tr("连接", "Join"), valid(), !valid(), radius);
     const auto status = box.status();
     if (error_ == NetworkClockStatus::NetworkNotFound) {
-        small.label({status.x, status.y, status.w, status.h / 2}, band_hint, danger);
+        small.label({status.x, status.y, status.w, status.h / 2}, tr("设备只支持 2.4 GHz", "2.4 GHz only"), danger);
         small.label({status.x, center_y(status), status.w, status.h / 2},
-                    box.wide ? "开启路由器 2.4 GHz" : router_hint, danger);
+                    box.wide ? tr("开启路由器 2.4 GHz", "Enable 2.4 GHz") : tr("请确认路由器开了 2.4 GHz", "Enable 2.4 GHz on your router"), danger);
     } else if (error_ != NetworkClockStatus::Off) {
         small.label(status, error_ == NetworkClockStatus::AuthenticationFailed && !box.wide ?
-                    "连接失败，请确认密码" : network_label(error_), danger);
+                    tr("连接失败，请确认密码", "Check your password") : network_label(error_, tr), danger);
     } else {
         char text[56];
-        const char* letter_case = uppercase_ ? "大写" : "小写";
+        const char* letter_case = uppercase_ ? tr("大写", "ABC") : tr("小写", "abc");
         if (box.wide) {
             std::snprintf(text, sizeof(text), "%u/5 · %s", page_ + 1, letter_case);
         } else if (editing_password_) {
-            std::snprintf(text, sizeof(text), "%u/5 · %s · %u 位", page_ + 1, letter_case,
+            std::snprintf(text, sizeof(text), tr("%u/5 · %s · %u 位", "%u/5 · %s · %u"), page_ + 1, letter_case,
                           static_cast<unsigned>(std::strlen(password())));
         } else {
-            std::snprintf(text, sizeof(text), "%u/5 · %s · 正在输入网络名", page_ + 1, letter_case);
+            std::snprintf(text, sizeof(text), tr("%u/5 · %s · 正在输入网络名", "%u/5 · %s · SSID"), page_ + 1, letter_case);
         }
         small.label(status, text, editing_password_ ? accent : muted);
     }
@@ -451,7 +449,7 @@ void NetworkMenu::update(bool keyboard_available)
 
 #ifndef ESP_PLATFORM
 void NetworkMenu::describe_controls(const layout::NetworkLayout& box, std::optional<Pixels> press_start,
-                                    std::optional<Pixels> pressed, bool keyboard_available) const
+                                    std::optional<Pixels> pressed, bool keyboard_available, Translation tr) const
 {
     const auto report = [&](std::string_view id, std::string_view label, PixelRect area, bool enabled = true) {
         describe_control({id, label, box.button(area), true, enabled});
@@ -459,20 +457,20 @@ void NetworkMenu::describe_controls(const layout::NetworkLayout& box, std::optio
     switch (page_) {
     case Page::ClearPairing:
     case Page::Forget:
-        report("network.cancel", "取消", box.modal_button(0));
-        report("network.confirm", page_ == Page::Forget ? "忘记" : "清除", box.modal_button(1));
+        report("network.cancel", tr("取消", "Cancel"), box.modal_button(0));
+        report("network.confirm", page_ == Page::Forget ? tr("忘记", "Forget") : tr("清除", "Clear"), box.modal_button(1));
         return;
     case Page::Welcome:
-        report("network.confirm", "知道了", box.modal_button(0, true));
+        report("network.confirm", tr("知道了", "OK"), box.modal_button(0, true));
         return;
     case Page::Console:
-        report("network.back", box.round ? "‹ 控制台" : "‹ 返回", box.back());
+        report("network.back", box.round ? tr("‹ 控制台", "‹ Console") : tr("‹ 返回", "‹ Back"), box.back());
         if (!box.round && !box.wide) {
             report("network.close", "×", box.close());
         }
         describe_control({"network.console_toggle", console_enabled_ ? "ON" : "OFF",
                           box.panel_control(box.console_toggle())});
-        report("network.console_clear", "清除已配对设备", box.console_clear());
+        report("network.console_clear", tr("清除已配对设备", "Unpair all"), box.console_clear());
         return;
     case Page::List:
         break;
@@ -488,26 +486,26 @@ void NetworkMenu::describe_controls(const layout::NetworkLayout& box, std::optio
     const auto results = network_->access_points();
     const bool empty = !scanning && results.empty();
 
-    report("network.back", box.round ? "‹ 网络" : "‹ 返回", box.back(), !joining_);
+    report("network.back", box.round ? tr("‹ 网络", "‹ Wi-Fi") : tr("‹ 返回", "‹ Back"), box.back(), !joining_);
     if (!box.round && !box.wide) {
         report("network.close", "×", box.close(), !joining_);
     }
     if (card == ConnectionCard::Joining) {
-        report("network.cancel_join", "取消", box.cancel());
+        report("network.cancel_join", tr("取消", "Cancel"), box.cancel());
     } else if (card == ConnectionCard::Saved || failed) {
-        report("network.forget", "忘记", box.forget(failed), !joining_);
+        report("network.forget", tr("忘记", "Forget"), box.forget(failed), !joining_);
         if (failed) {
-            report("network.retry", "重试", box.retry(), !joining_);
+            report("network.retry", tr("重试", "Retry"), box.retry(), !joining_);
         }
     }
     if (box.console_entry && !joining_) {
-        describe_control({"network.console", "网页控制台", box.panel_control(box.console_link())});
+        describe_control({"network.console", tr("网页控制台", "Web console"), box.panel_control(box.console_link())});
     }
     if (!box.round || !empty) {
-        report("network.refresh", "刷新", box.refresh(false), !joining_ && !scanning);
+        report("network.refresh", tr("刷新", "Scan"), box.refresh(false), !joining_ && !scanning);
     }
     if (empty) {
-        report("network.rescan", "再扫一次", box.refresh(true), !joining_);
+        report("network.rescan", tr("再扫一次", "Rescan"), box.refresh(true), !joining_);
     } else if (!scanning) {
         const auto drag = joining_ ? std::nullopt : list_drag(list, press_start, pressed);
         const int scroll = std::clamp(scroll_ - drag.value_or(0), 0, box.max_scroll(results.size()));
@@ -522,9 +520,9 @@ void NetworkMenu::describe_controls(const layout::NetworkLayout& box, std::optio
         }
     }
     if (keyboard_available) {
-        report("network.manual", box.round ? "手动" : "手动输入", box.manual(), !joining_);
+        report("network.manual", box.round ? tr("手动", "Type") : tr("手动输入", "Manual"), box.manual(), !joining_);
     }
-    report("network.phone_setup", "手机配网 ›", box.phone(keyboard_available), provisioning_ && !joining_);
+    report("network.phone_setup", tr("手机配网 ›", "Phone ›"), box.phone(keyboard_available), provisioning_ && !joining_);
 }
 #endif
 
@@ -555,7 +553,7 @@ bool NetworkMenu::compact_failure() const
 }
 
 void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box, const ThemePalette& theme,
-                               std::optional<Pixels> press_start, std::optional<Pixels> pressed) const
+                               std::optional<Pixels> press_start, std::optional<Pixels> pressed, Translation tr) const
 {
     const ControlPainter paint{&canvas, theme, FontFace::UiSmall, pressed};
     const auto muted = mix565(theme.hud_muted, theme.hud_text, 155);
@@ -605,18 +603,18 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
     const auto results = network.access_points();
     const bool empty = std::none_of(results.begin(), results.end(), is_open_network);
     const bool failed = compact_failure();
-    const char* title = "网络";
+    const char* title = tr("网络", "Wi-Fi");
     switch (page_) {
-    case Page::Welcome: title = "连接成功"; break;
-    case Page::Forget: title = "忘记网络"; break;
-    case Page::Console: title = "控制台"; break;
-    case Page::ClearPairing: title = "清除配对"; break;
+    case Page::Welcome: title = tr("连接成功", "Connected"); break;
+    case Page::Forget: title = tr("忘记网络", "Forget"); break;
+    case Page::Console: title = tr("控制台", "Console"); break;
+    case Page::ClearPairing: title = tr("清除配对", "Unpair"); break;
     default:
-        title = joining_ ? "连接网络" : open_networks_ ? "开放网络" :
-                failed ? "连接失败" : saved ? "当前网络" : "网络";
+        title = joining_ ? tr("连接网络", "Joining") : open_networks_ ? tr("免密网络", "No password") :
+                failed ? tr("连接失败", "Failed") : saved ? tr("当前网络", "Wi-Fi") : tr("网络", "Wi-Fi");
         break;
     }
-    button("network.back", "‹ 返回", box.back(), false, !joining_);
+    button("network.back", tr("‹ 返回", "‹ Back"), box.back(), false, !joining_);
     button("network.close", "×", box.close(), false, !joining_);
     paint.label(box.title(false), title, accent);
 
@@ -630,32 +628,32 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
         name.y += name.h;
         paint.label(name, ssid.substr(first.size()), theme.hud_text);
         name.y += name.h;
-        paint.label(name, "断开控制台，需重新配网", muted);
-        button("network.cancel", "取消", box.modal_button(0), true);
-        button("network.confirm", "忘记网络", box.modal_button(1));
+        paint.label(name, tr("断开控制台，需重新配网", "You'll need to reconnect."), muted);
+        button("network.cancel", tr("取消", "Cancel"), box.modal_button(0), true);
+        button("network.confirm", tr("忘记网络", "Forget"), box.modal_button(1));
         return;
     }
     case Page::ClearPairing: {
         char prompt[48];
-        std::snprintf(prompt, sizeof(prompt), "清除 %u 台设备的配对？", paired_);
-        two_lines(box.modal(), prompt, "下次访问需重新配对", theme.hud_text);
-        button("network.cancel", "取消", box.modal_button(0), true);
-        button("network.confirm", "清除", box.modal_button(1));
+        std::snprintf(prompt, sizeof(prompt), tr("清除 %u 台设备的配对？", "Unpair all (%u)?"), paired_);
+        two_lines(box.modal(), prompt, tr("下次访问需重新配对", "Pair again next time."), theme.hud_text);
+        button("network.cancel", tr("取消", "Cancel"), box.modal_button(0), true);
+        button("network.confirm", tr("清除", "Clear"), box.modal_button(1));
         return;
     }
     case Page::Welcome:
         two_lines(box.modal(), network.saved_ssid(), console_enabled_ ? "termtank.local/console/" : network.ip_address(),
                   theme.hud_text);
-        button("network.confirm", "知道了", box.modal_button(0, true), true);
+        button("network.confirm", tr("知道了", "OK"), box.modal_button(0, true), true);
         return;
     case Page::Console: {
         const bool online = console_enabled_ && network.online();
-        two_lines(box.console_address(), online ? "同一网络 · termtank.local" :
-                  console_enabled_ ? "未联网" : "控制台已关闭", online ? network.ip_address() : "",
+        two_lines(box.console_address(), online ? tr("同一网络 · termtank.local", "Open termtank.local") :
+                  console_enabled_ ? tr("未联网", "Offline") : tr("控制台已关闭", "Console off"), online ? network.ip_address() : "",
                   online ? accent : muted);
-        button("network.console_toggle", console_enabled_ ? "关闭控制台" : "开启控制台", box.console_toggle(), true);
+        button("network.console_toggle", console_enabled_ ? tr("关闭控制台", "Turn off console") : tr("开启控制台", "Turn on console"), box.console_toggle(), true);
         char clear[48];
-        std::snprintf(clear, sizeof(clear), "清除配对 · %u 台", paired_);
+        std::snprintf(clear, sizeof(clear), tr("清除配对 · %u 台", "Unpair all (%u)"), paired_);
         button("network.console_clear", clear, box.console_clear());
         return;
     }
@@ -664,8 +662,8 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
     }
 
     if (joining_) {
-        two_lines(box.modal(), network.ssid(), "正在连接，请稍候…", accent);
-        button("network.cancel_join", "取消连接", box.cancel());
+        two_lines(box.modal(), network.ssid(), tr("正在连接，请稍候…", "Connecting..."), accent);
+        button("network.cancel_join", tr("取消连接", "Cancel"), box.cancel());
         return;
     }
 
@@ -674,22 +672,22 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
             const bool direct = last_open_ssid_[0] && failed_connection(error_);
             auto status = box.current();
             status.w = box.retry().x - status.x - 4;
-            two_lines(status, network_label(direct ? error_ : network.status()),
+            two_lines(status, network_label(direct ? error_ : network.status(), tr),
                       direct ? last_open_ssid_.data() : network.saved_ssid(), danger);
-            button("network.retry", "重试", box.retry());
+            button("network.retry", tr("重试", "Retry"), box.retry());
         } else if (saved) {
-            two_lines(box.current(), phone_start_failed_ ? "配网开启失败" :
-                      network.online() ? "已连接" : network_label(network.status()), network.saved_ssid(),
+            two_lines(box.current(), phone_start_failed_ ? tr("配网开启失败", "Setup failed") :
+                      network.online() ? tr("已连接", "Online") : network_label(network.status(), tr), network.saved_ssid(),
                       phone_start_failed_ ? danger : accent);
         } else {
-            paint.label(box.current(), phone_start_failed_ ? "手机配网开启失败" : "连接 2.4 GHz Wi-Fi",
+            paint.label(box.current(), phone_start_failed_ ? tr("手机配网开启失败", "Setup failed") : tr("连接 2.4 GHz Wi-Fi", "Join a 2.4 GHz network"),
                         phone_start_failed_ ? danger : muted);
         }
-        button("network.phone_setup", "手机配网", box.compact_setup(saved), true, provisioning_ != nullptr);
-        button("network.open", "开放网络 ›", box.open_networks(saved));
+        button("network.phone_setup", tr("手机配网", "Set up by phone"), box.compact_setup(saved), true, provisioning_ != nullptr);
+        button("network.open", tr("免密连接", "Join without a password"), box.open_networks(saved));
         if (saved) {
-            button("network.forget", "忘记网络", box.forget(failed));
-            button("network.console", "控制台", box.console_link(), false, box.console_entry);
+            button("network.forget", tr("忘记网络", "Forget"), box.forget(failed));
+            button("network.console", tr("控制台", "Console"), box.console_link(), false, box.console_entry);
         }
         return;
     }
@@ -699,9 +697,9 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
     describe_control({"network.list", "", {{list, 0}, {list, 0}, {}}, true, false, true});
 #endif
     if (scanning) {
-        two_lines(list, "正在搜索附近网络…", "请稍候", theme.hud_text);
+        two_lines(list, tr("正在搜索附近网络…", "Scanning..."), tr("请稍候", "Please wait"), theme.hud_text);
     } else if (empty) {
-        two_lines(list, "未找到开放网络", "可用手机配网", muted);
+        two_lines(list, tr("未找到免密网络", "No networks found"), tr("可用手机配网", "Try using your phone"), muted);
     } else {
         const auto drag = list_drag(list, press_start, pressed);
         const int max_scroll = box.max_scroll(std::count_if(results.begin(), results.end(), is_open_network));
@@ -738,12 +736,12 @@ void NetworkMenu::draw_compact(Canvas& canvas, const layout::NetworkLayout& box,
         }
     }
 
-    button(empty ? "network.rescan" : "network.refresh", "重新扫描", box.refresh(empty), false, !scanning);
-    button("network.phone_setup", "手机配网", box.modal_button(1), true, provisioning_ != nullptr);
+    button(empty ? "network.rescan" : "network.refresh", tr("重新扫描", "Rescan"), box.refresh(empty), false, !scanning);
+    button("network.phone_setup", tr("手机配网", "Set up by phone"), box.phone(false), true, provisioning_ != nullptr);
 }
 
 void NetworkMenu::draw_console_status(const layout::NetworkLayout& box, const ControlPainter& paint,
-                                      const ControlPainter& small) const
+                                      const ControlPainter& small, Translation tr) const
 {
     const auto& network = *network_;
     const auto& theme = paint.theme;
@@ -754,9 +752,9 @@ void NetworkMenu::draw_console_status(const layout::NetworkLayout& box, const Co
     const auto label = box.console_label();
     paint.box(label, false, false, radius);
     paint.led_button(toggle, console_enabled_ ? "ON" : "OFF", console_enabled_, radius, true);
-    paint.label_left({label.x + 12, label.y + 4, label.w - 24, label.h / 2}, "网页控制台", theme.hud_text);
+    paint.label_left({label.x + 12, label.y + 4, label.w - 24, label.h / 2}, tr("网页控制台", "Web console"), theme.hud_text);
     small.label_left({label.x + 12, center_y(label), label.w - 24, label.h / 2 - 2},
-                     box.wide ? "浏览器管理鱼缸" : "用手机或电脑浏览器管理鱼缸", muted);
+                     box.wide ? tr("浏览器管理鱼缸", "Tank controls") : tr("用手机或电脑浏览器管理鱼缸", "Manage your tank online"), muted);
 
     const auto address = box.console_address();
     paint.box(address, false, false, radius);
@@ -768,7 +766,7 @@ void NetworkMenu::draw_console_status(const layout::NetworkLayout& box, const Co
                          fitting_prefix(value, address.w - 28, small.font), color);
     };
     if (console_enabled_ && network.online()) {
-        detail(0, "在同一网络的浏览器里打开", muted);
+        detail(0, tr("在同一网络的浏览器里打开", "Open on the same network"), muted);
         auto host = paint;
         if (!box.wide) {
             host.font = FontFace::UiLarge3x;
@@ -776,52 +774,52 @@ void NetworkMenu::draw_console_status(const layout::NetworkLayout& box, const Co
         const int host_line = Canvas::line_height(host.font);
         host.label_left({left, top + line + 6, address.w - 28, host_line}, "termtank.local", accent);
         char address_text[28];
-        std::snprintf(address_text, sizeof(address_text), "或 %s", network.ip_address());
+        std::snprintf(address_text, sizeof(address_text), tr("或 %s", "or %s"), network.ip_address());
         small.label_left({left, top + line + 7 + host_line, address.w - 28, line},
                          address_text, muted);
     } else if (console_enabled_) {
-        detail(0, "设备未联网", theme.hud_text);
-        detail(1, "联网后可打开网页控制台", muted);
+        detail(0, tr("设备未联网", "Offline"), theme.hud_text);
+        detail(1, tr("联网后可打开网页控制台", "Connect to Wi-Fi first"), muted);
     } else {
-        detail(0, "已关闭", theme.hud_text);
-        detail(1, "不广播 termtank.local，也不开网页端口。", muted);
-        detail(2, "Wi-Fi 和联网校时照常工作。", muted);
+        detail(0, tr("已关闭", "Off"), theme.hud_text);
+        detail(1, tr("不广播 termtank.local，也不开网页端口。", "Web access is off."), muted);
+        detail(2, tr("Wi-Fi 和联网校时照常工作。", "Wi-Fi and time sync stay on."), muted);
     }
 
     const auto devices = box.console_devices();
     paint.box(devices, false, false, radius);
     auto devices_text = inset(devices, 12, 0);
     const auto& device_paint = box.wide ? small : paint;
-    device_paint.label_left(devices_text, "已配对的浏览器", theme.hud_text);
+    device_paint.label_left(devices_text, tr("已配对的浏览器", "Paired browsers"), theme.hud_text);
     char count[32];
-    std::snprintf(count, sizeof(count), console_enabled_ ? "%u 台" : "%u 台 · 保留", paired_);
+    std::snprintf(count, sizeof(count), console_enabled_ ? tr("%u 台", "%u") : tr("%u 台 · 保留", "%u saved"), paired_);
     device_paint.label_right(devices_text, count, console_enabled_ ? accent : muted);
 }
 
 void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, const ThemePalette& theme,
                        std::optional<Pixels> press_start, std::optional<Pixels> pressed,
-                       const Features& features) const
+                       const Features& features, Translation tr) const
 {
     const bool keyboard_available = features.keyboard;
     if (page_ == Page::Phone) {
         draw_phone_provisioning(canvas, board, w, h, theme, pressed, provisioning_->view(), keyboard_available,
-                                features.standalone_qr, phone_page_);
+                                features.standalone_qr, phone_page_, tr);
         return;
     }
     if (page_ == Page::Keyboard && keyboard_available) {
-        editor_.draw(canvas, board, w, h, theme, pressed);
+        editor_.draw(canvas, board, w, h, theme, pressed, tr);
         return;
     }
 
     const NetworkClock& network = *network_;
     const auto box = network_layout(board, w, h, console_supported_ && network_->has_saved_network());
     if (box.compact()) {
-        draw_compact(canvas, box, theme, press_start, pressed);
+        draw_compact(canvas, box, theme, press_start, pressed, tr);
         return;
     }
 #ifndef ESP_PLATFORM
     if (control_inspection_active()) {
-        describe_controls(box, press_start, pressed, keyboard_available);
+        describe_controls(box, press_start, pressed, keyboard_available, tr);
     }
 #endif
     const auto font = board.ui.compact ? FontFace::UiSmall : FontFace::UiLarge;
@@ -846,38 +844,38 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
     };
     const auto band_help = [&](PixelRect area) {
         const int line = Canvas::line_height(small.font);
-        small.label({area.x, area.y, area.w, line}, band_hint, muted);
-        small.label({area.x, area.y + line + 2, area.w, line}, router_hint, muted);
+        small.label({area.x, area.y, area.w, line}, tr("设备只支持 2.4 GHz", "2.4 GHz only"), muted);
+        small.label({area.x, area.y + line + 2, area.w, line}, tr("请确认路由器开了 2.4 GHz", "Enable 2.4 GHz on your router"), muted);
     };
 
     menu_background(canvas, w, h, theme, box.round);
     const bool console_page = page_ == Page::Console || page_ == Page::ClearPairing;
-    button(box.back(), box.round ? console_page ? "‹ 控制台" : "‹ 网络" : "‹ 返回");
+    button(box.back(), box.round ? console_page ? tr("‹ 控制台", "‹ Console") : tr("‹ 网络", "‹ Wi-Fi") : tr("‹ 返回", "‹ Back"));
     if (!box.round) {
         const auto title = box.title(console_page);
-        paint.label(title, console_page ? "网页控制台" : "网络", accent);
+        paint.label(title, console_page ? tr("网页控制台", "Web console") : tr("网络", "Wi-Fi"), accent);
     }
     if (!box.round && !box.wide) {
         button(box.close(), "×");
     }
 
     if (console_page) {
-        draw_console_status(box, paint, small);
-        danger_button(box.console_clear(), "清除已配对设备");
+        draw_console_status(box, paint, small, tr);
+        danger_button(box.console_clear(), tr("清除已配对设备", "Unpair all"));
         if (page_ == Page::ClearPairing) {
             canvas.dim_rect({0, 0, w, h}, 165);
             const auto modal = box.modal();
             const int inset_px = box.wide ? 12 : 20;
             paint.box(modal, false, false, 14);
             paint.label_left({modal.x + inset_px, modal.y + 14, modal.w - 2 * inset_px, 33},
-                             "清除已配对设备？", theme.hud_text);
+                             tr("清除已配对设备？", "Unpair all browsers?"), theme.hud_text);
             char warning[80];
-            std::snprintf(warning, sizeof(warning), "%u 台浏览器会被移除。", paired_);
+            std::snprintf(warning, sizeof(warning), tr("%u 台浏览器会被移除。", "Paired browsers to remove: %u"), paired_);
             small.label_left({modal.x + inset_px, modal.y + 56, modal.w - 2 * inset_px, 20}, warning, muted);
             small.label_left({modal.x + inset_px, modal.y + 78, modal.w - 2 * inset_px, 20},
-                             "之后要在鱼缸上重新获取配对码。", muted);
-            button(box.modal_button(0), "取消", true);
-            danger_button(box.modal_button(1), "清除");
+                             tr("之后要在鱼缸上重新获取配对码。", "You'll need a new pairing code."), muted);
+            button(box.modal_button(0), tr("取消", "Cancel"), true);
+            danger_button(box.modal_button(1), tr("清除", "Clear"));
         }
         return;
     }
@@ -896,57 +894,58 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
     const int meta_line = Canvas::line_height(meta_font);
     const PixelRect card_meta{card_title.x, card_title.y + title_height + (box.wide ? 0 : 2), card_title.w, meta_line};
     if (state == ConnectionCard::PhoneFailed) {
-        const auto title = box.wide ? "配网开启失败" : "手机配网开启失败";
+        const auto title = box.wide ? tr("配网开启失败", "Setup failed") : tr("手机配网开启失败", "Setup failed");
         small.label_left(card_title, title, danger);
-        small.label_left(card_meta, "请稍后再试", muted);
+        small.label_left(card_meta, tr("请稍后再试", "Try again later"), muted);
     } else if (state == ConnectionCard::Joining) {
-        paint.label_left(card_title, "正在连接", accent);
+        paint.label_left(card_title, tr("正在连接", "Joining"), accent);
         small.label_left(card_meta, fitting_prefix(network.ssid(), card_meta.w - box.cancel().w, meta_font),
                          theme.hud_text);
-        button(box.cancel(), "取消");
+        button(box.cancel(), tr("取消", "Cancel"));
     } else if (state == ConnectionCard::Unsaved) {
-        paint.label_left(card_title, "还没连接网络", theme.hud_text);
+        paint.label_left(card_title, tr("还没连接网络", "Offline"), theme.hud_text);
         if (error_ == NetworkClockStatus::NetworkNotFound) {
             band_help(card_meta);
         } else if (failed_connection(error_)) {
-            small.label_left(card_meta, network_label(error_), danger);
+            small.label_left(card_meta, network_label(error_, tr), danger);
         } else {
-            const auto detail = provisioning_ ? (box.wide || box.round ? "推荐手机配网" : "推荐用手机配网，不用在屏幕上打密码")
-                                              : "联网后可校时";
+            const auto detail = provisioning_ ? (box.wide || box.round ? tr("推荐手机配网", "Try phone setup") : tr("推荐用手机配网，不用在屏幕上打密码", "Use your phone for easier setup"))
+                                              : tr("联网后可校时", "Join Wi-Fi to sync time");
             small.label_left(card_meta, detail, muted);
         }
     } else {
         constexpr int bars_width = 24;
         paint.signal({card_title.x, center_y(card_title) - 9, bars_width, 18}, online ? signal_bars(network.rssi()) : 0);
-        const int badge_width = box.wide ? 0 : 48;
+        const int badge_width = box.wide ? 0 : tr.language == Language::English ? 56 : 48;
         const PixelRect name{card_title.x + bars_width + 8, card_title.y,
                              std::min(card_title.w, box.forget(false).x - card_title.x) - bars_width - 10 - badge_width, card_title.h};
         paint.label_left(name, fitting_prefix(network.saved_ssid(), name.w, font), theme.hud_text);
         if (!box.wide) {
             small.label_left({name.x + Canvas::measure(fitting_prefix(network.saved_ssid(), name.w, font), font).x + 8,
                               name.y, badge_width, name.h},
-                             online ? "已连接" : failed ? "连不上" : "连接中", online ? accent : muted);
+                             online ? tr("已连接", "Online") : failed ? tr("连不上", "Failed") : tr("连接中", "Joining"), online ? accent : muted);
         }
-        danger_button(box.forget(failed), "忘记");
+        danger_button(box.forget(failed), tr("忘记", "Forget"));
         if (failed) {
             const auto room = box.retry().x - card_meta.x - 5;
             char detail[64];
-            std::snprintf(detail, sizeof(detail), "%s · %s", network_label(status),
-                          box.wide || box.round ? "10s重试" : "每 10 秒自动重试");
+            std::snprintf(detail, sizeof(detail), "%s · %s", network_label(status, tr),
+                          box.wide || box.round ? tr("10s重试", "Retry in 10s") : tr("每 10 秒自动重试", "Retries every 10s"));
             small.label_left({card_meta.x, card_meta.y, room, meta_line},
-                             fitting_prefix(detail, room, meta_font), danger);
+                             fitting_prefix(box.wide && tr.language == Language::English ? network_label(status, tr) : detail,
+                                            room, meta_font), danger);
             if (status == NetworkClockStatus::NetworkNotFound && !box.wide && !box.round) {
                 small.label_left({card_meta.x, card_meta.y + meta_line + 2, card_meta.w, meta_line},
-                                 "设备只支持 2.4 GHz，请开启路由器 2.4 GHz", muted);
+                                 tr("设备只支持 2.4 GHz，请开启路由器 2.4 GHz", "Enable 2.4 GHz on your router"), muted);
             }
-            button(box.retry(), "重试");
+            button(box.retry(), tr("重试", "Retry"));
         } else if (online) {
             char address[48];
             std::snprintf(address, sizeof(address), console_enabled_ && !box.wide && !box.round ?
                           "termtank.local · %s" : "%s", network.ip_address());
             small.label_left(card_meta, fitting_prefix(address, box.forget(false).x - card_meta.x - 4, meta_font), muted);
         } else {
-            small.label_left(card_meta, "连接中", muted);
+            small.label_left(card_meta, tr("连接中", "Joining"), muted);
         }
     }
 
@@ -956,12 +955,12 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
         paint.box(area, false, down, radius);
         const auto text = inset(area, box.wide ? 3 : 12, 0);
         if (box.round || box.wide) {
-            small.label(text, console_enabled_ ? "网页控制台 ON ›" : "网页控制台 OFF ›",
+            small.label(text, console_enabled_ ? tr("网页控制台 ON ›", "Console ON ›") : tr("网页控制台 OFF ›", "Console OFF ›"),
                         down ? theme.menu_bg : console_enabled_ ? accent : muted);
         } else {
-            paint.label_left(text, "网页控制台", down ? theme.menu_bg : theme.hud_text);
+            paint.label_left(text, tr("网页控制台", "Web console"), down ? theme.menu_bg : theme.hud_text);
             char state[40];
-            std::snprintf(state, sizeof(state), console_enabled_ ? "ON  已配对 %u 台 ›" : "OFF  已关闭 ›", paired_);
+            std::snprintf(state, sizeof(state), console_enabled_ ? tr("ON  已配对 %u 台 ›", "ON · %u paired ›") : tr("OFF  已关闭 ›", "OFF ›"), paired_);
             small.label_right(text, state, down ? theme.menu_bg : console_enabled_ ? accent : muted);
         }
     }
@@ -972,11 +971,11 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
     const bool empty = !scanning && results.empty();
     char list_title[64];
     if (scanning) {
-        std::snprintf(list_title, sizeof(list_title), "附近网络 · 正在扫描…");
+        std::snprintf(list_title, sizeof(list_title), "%s", tr("附近网络 · 正在扫描…", "Scanning..."));
     } else if (box.round) {
-        std::snprintf(list_title, sizeof(list_title), "附近网络 · 仅 2.4 GHz");
+        std::snprintf(list_title, sizeof(list_title), "%s", tr("附近网络 · 仅 2.4 GHz", "Wi-Fi · 2.4 GHz"));
     } else {
-        std::snprintf(list_title, sizeof(list_title), "附近网络 · %u · 仅 2.4 GHz", static_cast<unsigned>(results.size()));
+        std::snprintf(list_title, sizeof(list_title), tr("附近网络 · %u · 仅 2.4 GHz", "Wi-Fi (%u) · 2.4 GHz"), static_cast<unsigned>(results.size()));
     }
     auto header = box.list_label();
     const auto heading = fitting_prefix(list_title, header.w, small.font);
@@ -984,12 +983,12 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
         small.label(header, heading, muted);
     } else if (box.wide && failed && status == NetworkClockStatus::NetworkNotFound) {
         small.label_left({header.x, header.y, header.w, header.h / 2}, heading, muted);
-        small.label_left({header.x, center_y(header), header.w, header.h / 2}, "设备仅支持 2.4 GHz，请确认路由器已开启", muted);
+        small.label_left({header.x, center_y(header), header.w, header.h / 2}, tr("设备仅支持 2.4 GHz，请确认路由器已开启", "Enable 2.4 GHz on your router"), muted);
     } else {
         small.label_left(header, heading, muted);
     }
     if (!box.round || !empty) {
-        button(box.refresh(false), "刷新", false, joining_ || scanning);
+        button(box.refresh(false), tr("刷新", "Scan"), false, joining_ || scanning);
     }
     const int max_scroll = box.max_scroll(results.size());
     const auto drag = page_ == Page::List && !joining_ ? list_drag(list, press_start, pressed) : std::nullopt;
@@ -1005,9 +1004,9 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
     } else if (empty) {
         paint.box(list, false, false, radius);
         const int top = list.y + (box.wide ? 6 : box.console_entry ? 4 : 10);
-        paint.label({list.x, top, list.w, title_height}, "附近没有找到 2.4 GHz 网络", theme.hud_text);
+        paint.label({list.x, top, list.w, title_height}, tr("附近没有找到 2.4 GHz 网络", "No 2.4 GHz networks"), theme.hud_text);
         band_help({list.x, top + title_height + (box.console_entry ? 0 : 4), list.w, 2 * meta_line});
-        button(box.refresh(true), "再扫一次", true, joining_);
+        button(box.refresh(true), tr("再扫一次", "Rescan"), true, joining_);
     } else {
         canvas.viewport(list);
         for (int index = 0; index < static_cast<int>(results.size()); ++index) {
@@ -1020,9 +1019,9 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
             paint.box(row, down, down, radius);
             paint.signal({row.x + pad, center_y(row) - 8, 22, 16}, signal_bars(ap.rssi));
             const bool remembered = ap.name() == network.saved_ssid();
-            const char* security = ap.security == NetworkSecurity::Open ? "开放" : "加密";
+            const char* security = ap.security == NetworkSecurity::Open ? tr("开放", "Open") : tr("加密", "Locked");
             char detail[32];
-            std::snprintf(detail, sizeof(detail), remembered ? "已保存 · %s" : "%s", security);
+            std::snprintf(detail, sizeof(detail), remembered ? tr("已保存 · %s", "Saved · %s") : "%s", security);
             const int detail_width = Canvas::measure(detail, small.font).x;
             const PixelRect name{row.x + pad + 33, row.y, row.w - pad * 2 - 41 - detail_width, row.h};
             paint.label_left(name, fitting_prefix(ap.name(), name.w, font), down ? theme.menu_bg : theme.hud_text);
@@ -1037,9 +1036,9 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
         }
     }
     if (keyboard_available) {
-        button(box.manual(), box.round ? "手动" : "手动输入", false, joining_);
+        button(box.manual(), box.round ? tr("手动", "Type") : tr("手动输入", "Manual"), false, joining_);
     }
-    button(box.phone(keyboard_available), "手机配网 ›",
+    button(box.phone(keyboard_available), tr("手机配网 ›", "Phone ›"),
            provisioning_ && !network.has_saved_network() && !joining_, !provisioning_ || joining_);
     if (joining_) {
         canvas.dim_rect(list, 110);
@@ -1056,14 +1055,14 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
     const int line = Canvas::line_height(font);
     const auto title_box = PixelRect{modal.x + inset_px, modal.y + inset_px, modal.w - 2 * inset_px, line};
     char title[64];
-    std::snprintf(title, sizeof(title), welcome ? "已连接 %s" : "忘记 %s？", network.saved_ssid());
+    std::snprintf(title, sizeof(title), welcome ? tr("已连接 %s", "Joined %s") : tr("忘记 %s？", "Forget %s?"), network.saved_ssid());
     paint.label_left(title_box, fitting_prefix(title, title_box.w, font), welcome ? accent : theme.hud_text);
     const auto body = [&](int index, const char* text, uint16_t color) {
         small.label_left({title_box.x, title_box.y + line + 9 + index * (meta_line + 4), title_box.w, meta_line},
                          fitting_prefix(text, title_box.w, small.font), color);
     };
     if (welcome) {
-        body(0, console_enabled_ ? "网页控制台" : "设备地址", muted);
+        body(0, console_enabled_ ? tr("网页控制台", "Web console") : tr("设备地址", "Address"), muted);
         auto host = paint;
         if (!box.wide) {
             host.font = FontFace::UiLarge3x;
@@ -1074,19 +1073,19 @@ void NetworkMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h, 
                         console_enabled_ ? "termtank.local" : network.ip_address(), accent);
         if (console_enabled_) {
             char address[28];
-            std::snprintf(address, sizeof(address), "或 %s", network.ip_address());
+            std::snprintf(address, sizeof(address), tr("或 %s", "or %s"), network.ip_address());
             small.label_left({title_box.x, host_top + host_line + 6, title_box.w, meta_line}, address, muted);
             if (!box.wide) {
                 small.label_left({title_box.x, host_top + host_line + 10 + meta_line, title_box.w, meta_line},
-                                 "在同一网络的浏览器里打开", muted);
+                                 tr("在同一网络的浏览器里打开", "Open on the same network"), muted);
             }
         }
-        button(box.modal_button(0, true), "知道了", true);
+        button(box.modal_button(0, true), tr("知道了", "OK"), true);
     } else {
-        body(0, "设备会断开网络和网页控制台。", muted);
-        body(1, "再次连接需要重新输入密码。", muted);
-        button(box.modal_button(0), "取消", true);
-        danger_button(box.modal_button(1), "忘记");
+        body(0, tr("设备会断开网络和网页控制台。", "Wi-Fi and console will disconnect."), muted);
+        body(1, tr("再次连接需要重新输入密码。", "You'll need the password again."), muted);
+        button(box.modal_button(0), tr("取消", "Cancel"), true);
+        danger_button(box.modal_button(1), tr("忘记", "Forget"));
     }
 }
 
@@ -1235,7 +1234,7 @@ NetworkMenu::Navigation NetworkMenu::release(Pixels start, Pixels end, const Boa
             }
         } else if (saved && hit(box.forget(false))) {
             page_ = Page::Forget;
-        } else if (box.console_entry && hit(box.console_link())) {
+        } else if (saved && box.console_entry && hit(box.console_link())) {
             page_ = Page::Console;
         } else if (hit(box.compact_setup(saved))) {
             open_phone();
@@ -1259,7 +1258,7 @@ NetworkMenu::Navigation NetworkMenu::release(Pixels start, Pixels end, const Boa
         return Navigation::Stay;
     }
     if (open_networks_) {
-        if (hit(box.modal_button(1))) {
+        if (hit(box.phone(false))) {
             open_phone();
         } else if (!scanning && hit(box.refresh(count == 0))) {
             scroll_ = 0;

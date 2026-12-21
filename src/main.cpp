@@ -211,6 +211,9 @@ void run()
     static Gestures gestures;
     static TouchMenu menu;
     menu.set_features(features);
+    if (storage.needs_language_setup()) {
+        menu.begin_language_setup();
+    }
     menu.set_provisioning(provisioning);
     UsbCompanion companion;
     companion.init();
@@ -366,7 +369,14 @@ void run()
                 next_battery_sample = now + 2'000'000;
             }
         }
-        const bool settings_changed = app.apply_settings();
+        const bool setup_completed = menu.take_language_setup_completed();
+        if (setup_completed) {
+            const auto result = storage.complete_language_setup(settings.language);
+            if (result != ESP_OK) {
+                ESP_LOGW(tag, "Failed to save language setup: %s", esp_err_to_name(result));
+            }
+        }
+        const bool settings_changed = app.apply_settings() || setup_completed;
         app.confirm_feed();
         const uint8_t target_brightness = app.brightness();
         if (features.brightness && !buttons.screen_off() && brightness != target_brightness && now >= brightness_retry_at) {

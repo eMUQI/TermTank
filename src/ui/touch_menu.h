@@ -14,7 +14,14 @@ class TouchMenu {
 public:
     bool visible() const { return visible_; }
     uint32_t clock_edit_revision() const { return clock_edit_revision_; }
-    void open() { visible_ = features_.touch; }
+    void begin_language_setup();
+    bool take_language_setup_completed()
+    {
+        const bool completed = language_setup_completed_;
+        language_setup_completed_ = false;
+        return completed;
+    }
+    void open();
     void open_clock();
     void set_features(Features features);
     void set_battery(std::optional<BatteryStatus> battery)
@@ -59,7 +66,7 @@ public:
 private:
     enum class Tab : unsigned { Biology, Scape, System };
     enum class Page : unsigned {
-        Root, Archive, Clock, Prism, Biology, Scape, System, Themes, Brightness, Hour, Minute, TimeZone, PrismViewport,
+        Root, Archive, Clock, Prism, Biology, Scape, System, Themes, Brightness, Hour, Minute, TimeZone, PrismViewport, LanguagePicker,
     };
     enum class Action : unsigned;
     struct Selection;
@@ -77,11 +84,15 @@ private:
                   unsigned local_minutes, NetworkClock& network, bool compact_square);
 
     bool visible_{};
+    bool language_setup_{};
+    bool language_setup_completed_{};
+    Page language_return_ = Page::Root;
     Tab tab_ = Tab::Biology;
     Page page_ = Page::Root;
     unsigned species_{};
     unsigned archive_index_{};
     uint32_t clock_edit_revision_{};
+    std::optional<int16_t> pending_offset_;
     Features features_{};
     std::optional<BatteryStatus> battery_;
     NetworkMenu network_menu_;

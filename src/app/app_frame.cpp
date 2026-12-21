@@ -81,7 +81,7 @@ bool AppFrame::apply_settings()
     const bool clock_changed = clock_edit_ != menu_.clock_edit_revision();
     if (clock_changed) {
         clock_edit_ = menu_.clock_edit_revision();
-        clock_.adjust(settings_.clock_minutes, now_, settings_.utc_half_hours);
+        clock_.adjust(settings_.clock_minutes, now_, settings_.utc_offset_minutes);
         last_minutes_ = settings_.clock_minutes;
     }
     if (before_.prism_enabled != settings_.prism_enabled ||
@@ -91,15 +91,16 @@ bool AppFrame::apply_settings()
 
     refresh_display_clock();
     const unsigned minutes = local_minutes();
-    date_ = clock_.local_date(now_, last_utc_, settings_.utc_half_hours);
+    const bool offset_changed = before_.utc_offset_minutes != settings_.utc_offset_minutes;
+    date_ = clock_.local_date(now_, last_utc_, settings_.utc_offset_minutes);
     if (date_) {
-        ecosystem_.set_local_day(date_->local_day);
+        ecosystem_.set_local_day(date_->local_day, offset_changed);
     }
     ecosystem_.set_daypart(clock_.daypart(minutes));
     if (!date_ && last_minutes_ >= 23 * 60 && minutes < 60) {
         ecosystem_.reset_today_feed_count();
     }
-    if (settings_.clock_enabled && minutes != last_minutes_ && minutes % 60 == 0) {
+    if (!offset_changed && settings_.clock_enabled && minutes != last_minutes_ && minutes % 60 == 0) {
         ecosystem_.announce_hour();
     }
     last_minutes_ = minutes;
@@ -113,7 +114,7 @@ void AppFrame::refresh_viewport()
 
 void AppFrame::refresh_display_clock()
 {
-    local_minutes_ = clock_.local_minutes(now_, settings_.utc_half_hours);
+    local_minutes_ = clock_.local_minutes(now_, settings_.utc_offset_minutes);
 }
 
 uint8_t AppFrame::scheduled_brightness()
@@ -139,7 +140,7 @@ uint8_t AppFrame::scheduled_brightness()
 
 uint8_t AppFrame::brightness()
 {
-    known_minutes_ = clock_.known_minutes(now_, settings_.utc_half_hours);
+    known_minutes_ = clock_.known_minutes(now_, settings_.utc_offset_minutes);
     const auto target = scheduled_brightness();
     if (!features_.smart_night || !settings_.smart_night || !known_minutes_ ||
         !menu_.visible() || before_ != settings_) {

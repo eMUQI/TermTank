@@ -29,7 +29,7 @@ python3 sim/run.py --port 18766
 - **自动增量重编**：每次启动 `sim/run.py` 会检测 `src/`、`include/`、`sim/` 的文件时间戳，只要有 C++ 源码变动会重新编译宿主动态库。Windows、Linux 和 macOS 分别生成 `sim/build/libtermtank_sim.dll`、`sim/build/libtermtank_sim.so` 和 `sim/build/libtermtank_sim.dylib`。
 - **强制重编**：在启动命令后加 `--rebuild`。
 
-在模拟器的「系统 → 网络」连接开放的 `Cafe_Guest` 后，访问网页控制台 `/console/`。配对码出现在模拟器画面。要在模拟器进程间保留鱼缸、设置和配对令牌，启动时传入 `--save-dir sim/build/save`。
+在模拟器的「系统 → 网络」连接开放的 `Cafe_Guest` 后，访问网页控制台 `/console/`。配对码出现在模拟器画面。启动时传入 `--save-dir sim/build/save` 可按板型保存鱼缸、设置、配对令牌和开机引导进度。使用新存档目录时，每款板型首次启动会显示语言选择页。点选语言后，点击「重置冷启动」可验证是否直接进入鱼缸。未指定存档目录时，模拟器跳过开机引导，直接进入鱼缸。
 
 ## 主要功能
 

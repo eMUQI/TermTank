@@ -82,6 +82,35 @@ def read_functions(objdump, objcopy, elf):
         return disassemble(objdump, instruction_elf)
 
 
+def padded_jump(match, extent):
+    # An Xtensa j occupies three bytes. A jump to PC + 4 skips a single
+    # padding byte that objdump -D can decode as part of the next instruction.
+    if match[2] == "j" and (target := DIRECT_TARGET.match(match[3])):
+        address = int(target[1], 16)
+        if address == int(match[1], 16) + 4 and address in extent:
+            return address
+    return None
+
+
+def read_aligned_tail(objdump, elf, function, start, stop):
+    while start < stop:
+        result = subprocess.run(
+            [str(objdump), "-D", "-C", "-j", ".flash.text", "-j", ".iram0.text",
+             f"--start-address={start:#x}", f"--stop-address={stop:#x}", str(elf)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        instructions = [m for line in result.stdout.splitlines() if (m := INSTRUCTION.match(line))]
+        if result.returncode or not instructions or int(instructions[0][1], 16) != start:
+            raise ValueError(f"Cannot disassemble {function.name} at {start:#x}")
+        for match in instructions:
+            function.add_instruction(match[2], match[3].strip())
+            if (target := padded_jump(match, range(start, stop))) is not None:
+                start = target
+                break
+        else:
+            return
+
+
 def disassemble(objdump, elf):
     command = [str(objdump), "-t", "-D", "-C", "-j", ".flash.text", "-j", ".iram0.text", str(elf)]
     extents = {}
@@ -101,6 +130,9 @@ def disassemble(objdump, elf):
                     current = functions[address] = Function(match[2])
             elif current and (match := INSTRUCTION.match(line)) and int(match[1], 16) in current_extent:
                 current.add_instruction(match[2], match[3].strip())
+                if (target := padded_jump(match, current_extent)) is not None:
+                    read_aligned_tail(objdump, elf, current, target, current_extent.stop)
+                    current = None
         if tool.wait():
             raise ValueError(f"Xtensa objdump could not disassemble {elf}")
     return functions

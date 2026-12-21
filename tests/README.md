@@ -19,6 +19,10 @@ python scripts/generate_console_specimens.py
 python scripts/generate_console_specimens.py --check
 ```
 
+## 英文菜单
+
+运行 `python tests/test_menu.py --english --geometry --board amoled_1.75c`，通过触摸菜单切换为英文，检查控件热区和文字宽度。将板型替换为 `amoled_2.16`、`lcd_1.54` 或 `lcd_3.49` 可检查其他屏幕。文字宽度检查无法识别图标遮挡或已被截断的文案，还需查看模拟器画面。
+
 ## 网络扫描
 
 ```sh

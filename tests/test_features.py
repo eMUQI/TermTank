@@ -59,6 +59,8 @@ def boot(sim, sim_server, disabled=0, *, slug=ROUND_SLUG):
     with sim_server.lock:
         sim.lib.sim_disable_capabilities_for_test(disabled)
         sim.init(board["index"])
+        if "language.zh" in sim.controls():
+            sim.tap("language.zh")
         sim.lib.sim_network_event(5)
         assert sim.network().console_online
     return board

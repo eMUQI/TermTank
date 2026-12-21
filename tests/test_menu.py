@@ -3,6 +3,7 @@ from array import array
 import ctypes
 from pathlib import Path
 import sys
+import tempfile
 
 from menu_controls import control_point, label_ink, open_tab, run_control_paths
 
@@ -19,7 +20,8 @@ PALETTE_ACCENT = ((0, 245, 212), (57, 255, 20), (72, 202, 228), (255, 183, 3))
 
 
 class HostSimulator:
-    def __init__(self, lib, geometry=None):
+    def __init__(self, lib, geometry=None, english=False):
+        self.english = english
         self.lib = lib
         self.geometry = geometry
         self.boards = run.board_catalog(lib)
@@ -28,6 +30,16 @@ class HostSimulator:
 
     def init(self, board):
         self.lib.sim_init(board)
+        if self.english:
+            self.open_menu()
+            self.tap("menu.tab.system")
+            self.tap("system.language")
+            self.tap("language.en")
+            if "menu.tab.biology" in self.controls():
+                self.tap("menu.tab.biology")
+            else:
+                self.tap("menu.back")
+            self.close_menu()
 
     def meta(self):
         meta = run.SimMeta()
@@ -402,10 +414,43 @@ def transit_paths(sim, board):
     assert not leaving["left"] < last_x < leaving["right"], "A released fish disappeared inside the tank"
 
 
+def check_language_setup(lib, board, geometry):
+    sim = HostSimulator(lib, geometry=geometry)
+    for language in ("zh", "en"):
+        with tempfile.TemporaryDirectory(dir=run.SIM_DIR / "build") as folder:
+            lib.sim_configure_storage(str(Path(folder).resolve()).encode())
+            try:
+                sim.init(board)
+                assert {"language.zh", "language.en"} <= sim.controls().keys()
+                sim.swipe((100, 20), (100, 140))
+                assert sim.meta().menu_open, "Swipe dismissed the first-boot picker"
+
+                # An aquarium save must not count as a language choice.
+                assert lib.sim_stock_fish(SILVERFISH) == 0
+                sim.tick(frames=20, dt_us=125_000)
+                snapshot, = Path(folder).rglob("aquarium_v6")
+                marker = snapshot.with_name("language_done")
+                assert not marker.exists()
+                residents = sim.meta().fish_count
+                lib.sim_reset()
+                assert sim.meta().fish_count == residents
+                sim.tap(f"language.{language}")
+                assert "aquarium.menu" in sim.controls()
+
+                # Restart before the delayed aquarium save can run.
+                lib.sim_reset()
+                assert "aquarium.menu" in sim.controls()
+                assert marker.read_bytes() == b"\x01"
+                assert snapshot.with_name("language").read_bytes() == (b"\x01" if language == "en" else b"\x00")
+            finally:
+                lib.sim_configure_storage(b"")
+
+
 def main():
     parser = argparse.ArgumentParser(description="TermTank Host menu route and pressure checks")
     parser.add_argument("--stress-rounds", type=int, default=8, help="cycles through all species in both directions per board/theme")
     parser.add_argument("--board", help="exercise only this board, by slug or display name")
+    parser.add_argument("--english", action="store_true", help="select English on the touchscreen before each replay")
     parser.add_argument("--geometry", action="store_true", help="audit visible control geometry during replay")
     args = parser.parse_args()
     if not __debug__:
@@ -418,13 +463,14 @@ def main():
     if args.geometry:
         from control_geometry import GeometryAudit
 
-        geometry = GeometryAudit()
-    sim = HostSimulator(run.load_library(), geometry=geometry)
+        geometry = GeometryAudit(check_label_width=args.english)
+    sim = HostSimulator(run.load_library(), geometry=geometry, english=args.english)
     boards = [board for board in sim.boards if not args.board or args.board in (board["slug"], board["label"])]
     if not boards:
         parser.error(f"Unknown board {args.board!r}")
     for entry in boards:
         board = entry["index"]
+        check_language_setup(sim.lib, board, geometry)
         actions = 0
         for theme in range(THEME_COUNT):
             biology_paths(sim, board, theme)

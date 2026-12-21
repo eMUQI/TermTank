@@ -97,7 +97,7 @@ private:
         unsigned code{};
         SpeciesId species{};
         bool confirmed{};
-        std::array<int, 10> settings{};
+        std::array<int, 12> settings{};
     };
 
     struct Slot {
