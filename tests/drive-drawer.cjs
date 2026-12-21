@@ -18,7 +18,8 @@ async function drive(url, output) {
   const report = { url: base.href, actions, pageErrors };
   try {
     const { chromium } = require(process.env.TERMTANK_PLAYWRIGHT_MODULE || 'playwright');
-    browser = await chromium.launch({ channel: 'chrome' });
+    const channel = process.env.TERMTANK_CHROME_CHANNEL;
+    browser = await chromium.launch(channel ? { channel } : {});
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.on('pageerror', error => pageErrors.push(error.message));
     page.setDefaultTimeout(8000);
