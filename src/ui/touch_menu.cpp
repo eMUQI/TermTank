@@ -310,6 +310,73 @@ struct TouchMenu::View {
         draw_specimen(*paint.canvas, area, species.id, colors, face, time, glow && unlocked && !down);
     }
 
+    void battery_readout(PixelRect area, const char* capacity = nullptr) const
+    {
+        if (!paint.canvas || !menu.battery_) {
+            return;
+        }
+        const auto battery = *menu.battery_;
+        const bool low = !battery.charging && battery.percent <= 20;
+        const auto color = low ? paint.theme.slots[COLOR_SLOT_CORAL] : paint.theme.hud_text;
+        const auto fill_color = low ? color : accent();
+        char text[8];
+        std::snprintf(text, sizeof(text), "%s%u%%", battery.estimated ? "~" : "",
+                      static_cast<unsigned>(battery.percent));
+        auto label = paint;
+        constexpr int icon_space = 30;
+        const int gap = box.round ? 12 : 18;
+        char stats[48]{};
+        bool stacked = false;
+        if (capacity) {
+            const auto points = static_cast<unsigned long>(ecosystem.points());
+            const auto fits = [&] {
+                return Canvas::measure(stats, label.font).x + gap + icon_space +
+                       Canvas::measure(text, label.font).x <= area.w;
+            };
+            std::snprintf(stats, sizeof(stats), box.round ? "◆ %lu %s" : "◆ %lu · %s", points, capacity);
+            if (!fits()) {
+                std::snprintf(stats, sizeof(stats), "◆%lu %s", points, capacity);
+            }
+            // The round display has room for a single line inside the sonar ring.
+            if (!fits()) {
+                if (box.round) {
+                    label.font = FontFace::UiCompact;
+                } else {
+                    std::snprintf(stats, sizeof(stats), "◆ %lu", points);
+                    stacked = true;
+                }
+            }
+        }
+        const int width = Canvas::measure(text, label.font).x;
+        const int stats_width = Canvas::measure(stats, label.font).x;
+        const int stats_space = capacity ? stats_width + gap : 0;
+        const int left = center_x(area) - (stats_space + icon_space + width) / 2;
+        if (stacked) {
+            const int half = area.h / 2;
+            label.label({left, area.y + 2, stats_width, half}, stats, gold());
+            label.label({left, area.y + half - 2, stats_width, half}, capacity, gold());
+        } else if (capacity) {
+            label.label_left({left, area.y, stats_width, area.h}, stats, gold());
+        }
+        const int x = left + stats_space;
+        const int y = center_y(area) - 7;
+        auto& canvas = *paint.canvas;
+        canvas.round_outline({x, y, 22, 14}, 2, color);
+        canvas.rect({x + 22, y + 4, 2, 6}, color);
+        if (battery.charging) {
+            // The charging symbol replaces the fill to remain legible at every level.
+            for (int offset = -1; offset <= 1; ++offset) {
+                canvas.line({x + 13 + offset, y + 2}, {x + 8 + offset, y + 7}, fill_color);
+                canvas.line({x + 13 + offset, y + 6}, {x + 8 + offset, y + 11}, fill_color);
+            }
+            canvas.rect({x + 8, y + 6, 6, 2}, fill_color);
+        } else if (battery.percent) {
+            const int fill = std::max(1, (battery.percent * 16 + 50) / 100);
+            canvas.rect({x + 3, y + 3, fill, 8}, fill_color);
+        }
+        label.label({x + icon_space, area.y, width, area.h}, text, color);
+    }
+
     void header()
     {
         const auto& layout = box.geometry().header;
@@ -337,7 +404,11 @@ struct TouchMenu::View {
             } else {
                 paint.radial_arc_ring({box.scale.w / 2, box.scale.h / 2}, box.drawer().w / 2);
             }
-            paint.label(box.at(layout.title), sub ? title : telemetry, sub ? accent() : gold());
+            if (!sub && menu.battery_) {
+                battery_readout(box.at(layout.telemetry), capacity);
+            } else {
+                paint.label(box.at(layout.title), sub ? title : telemetry, sub ? accent() : gold());
+            }
             if (!sub && menu.tab_ == Tab::System) {
                 const auto network_button = box.at(layout.system_network);
                 const bool down = bind(network_button, 27, Action::OpenNetwork, 0, 0, "网络 ›");
@@ -378,6 +449,8 @@ struct TouchMenu::View {
                     const auto area = box.at(layout.short_telemetry);
                     paint.label(area, fitting_prefix(telemetry, area.w, paint.font), gold());
                     led(box.at(layout.sonar), Sonar, settings.sonar_visible, "声呐环", 6, true);
+                } else if (menu.battery_) {
+                    battery_readout(box.at(layout.telemetry), capacity);
                 } else {
                     paint.label(box.at(layout.telemetry), telemetry, gold());
                 }
@@ -386,8 +459,13 @@ struct TouchMenu::View {
         if (sub) {
             return;
         }
+        const bool square_battery_visible = !box.round && !box.wide && menu.battery_;
+        if (square_battery_visible) {
+            battery_readout(box.at(square_battery));
+        }
+        const auto& tabs = square_battery_visible ? square_battery_tabs : layout.tabs;
         for (unsigned i = 0; i < tab_labels.size(); ++i) {
-            const auto area = box.at(layout.tabs[i]);
+            const auto area = box.at(tabs[i]);
             const bool active = i == static_cast<unsigned>(menu.tab_);
             button(area, tab_labels[i], Action::Tab, i, 0, active, false, box.round ? 22 : box.radius());
             if (paint.canvas && active && !box.round && !hits(area, paint.pressed)) {
@@ -1162,7 +1240,14 @@ struct TouchMenu::View {
 #ifndef ESP_PLATFORM
         landmark("menu.header", title, "鱼缸菜单");
 #endif
-        paint.label(title, "鱼缸菜单", accent());
+        if (menu.battery_) {
+            const auto left = box.at(tiles[0]);
+            const auto right = box.at(tiles[1]);
+            paint.label({left.x, title.y, left.w, title.h}, "鱼缸菜单", accent());
+            battery_readout({right.x, title.y, right.w, title.h});
+        } else {
+            paint.label(title, "鱼缸菜单", accent());
+        }
         compact_link(tiles[0], "生物", Page::Biology);
         compact_link(tiles[1], "造景", Page::Scape);
         compact_link(tiles[2], "系统", Page::System);

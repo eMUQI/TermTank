@@ -464,6 +464,7 @@
           <button id="act-grow">长满水草 (65%)</button>
           <button id="act-hour">触发整点潜艇</button>
           <button id="act-ff">快进 5 分钟</button>
+          <button id="act-battery" hidden>切换菜单电量</button>
           <button id="act-reset">重置冷启动</button>
         </div>
         <form class="row" id="tt-form">
@@ -619,6 +620,7 @@
           elActClock.classList.toggle('active-toggle', !!meta.clock_enabled);
           elActPrism.textContent = `分光棱镜: ${meta.prism_enabled ? '开' : '关'}`;
           elActPrism.classList.toggle('active-toggle', !!meta.prism_enabled);
+          document.getElementById('act-battery').hidden = !b.battery_supported || !meta.menu_open;
           elActMenu.textContent = meta.menu_open ? '关闭触控菜单' : '打开触控菜单';
           document.querySelectorAll('#board-tabs button').forEach(btn => {
             btn.classList.toggle('active', Number(btn.dataset.board) === boardIdx);
@@ -818,6 +820,7 @@
 
       const actionMap = {
         'act-menu': 'menu',
+        'act-battery': 'battery',
         'act-clock': 'clock',
         'act-prism': 'prism',
         'act-imu-tap': 'imu_tap',

@@ -58,6 +58,7 @@ struct BoardHardware {
     float imu_tap_z_delta_g = 0.60f;
     float imu_tap_z_ratio = 2.5f;
     bool battery_supported{};
+    bool battery_voltage_only{};
     bool can_power_off{};
     uint8_t psram_mib{};
 

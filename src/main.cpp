@@ -259,6 +259,7 @@ void run()
         }
     };
 
+    int64_t next_battery_sample = 0;
     static ButtonSampler button_samples;
     ESP_ERROR_CHECK(button_samples.start(board));
 
@@ -357,6 +358,14 @@ void run()
         const bool console_online =
             app.update_console(console, console_enabled, provisioning.busy(), !buttons.screen_off(), now);
 #endif
+        if constexpr (active_board_profile.hardware.battery_supported) {
+            if (!menu.visible()) {
+                next_battery_sample = 0;
+            } else if (now >= next_battery_sample) {
+                menu.set_battery(board.read_battery());
+                next_battery_sample = now + 2'000'000;
+            }
+        }
         const bool settings_changed = app.apply_settings();
         app.confirm_feed();
         const uint8_t target_brightness = app.brightness();

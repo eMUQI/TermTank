@@ -16,6 +16,7 @@ struct SimBoardInfo {
     float width_mm;
     float height_mm;
     int32_t capacity_halves;
+    int32_t battery_supported;
 };
 
 struct SimControlShape {

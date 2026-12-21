@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "core/battery.h"
 #include "core/features.h"
 #include "network_editor.h"
 #include "render/canvas_rgb565.h"
@@ -16,6 +17,13 @@ public:
     void open() { visible_ = features_.touch; }
     void open_clock();
     void set_features(Features features);
+    void set_battery(std::optional<BatteryStatus> battery)
+    {
+        // Keep the tab hit areas fixed until the current touch ends.
+        if (!pressed_pos_) {
+            battery_ = battery;
+        }
+    }
     void update_network() { network_menu_.update(features_.keyboard); }
     void set_provisioning(Provisioning& provisioning) { network_menu_.set_provisioning(provisioning); }
     NetworkMenu::Page network_page() const { return network_menu_.page(); }
@@ -75,6 +83,7 @@ private:
     unsigned archive_index_{};
     uint32_t clock_edit_revision_{};
     Features features_{};
+    std::optional<BatteryStatus> battery_;
     NetworkMenu network_menu_;
     std::optional<Pixels> pressed_pos_{};
     std::optional<Pixels> press_start_{};

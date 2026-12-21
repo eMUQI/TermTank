@@ -21,6 +21,7 @@ inline constexpr BoardHardware hardware{
     .power_key = PowerKey::Gpio,
     .has_imu = true,
     .battery_supported = true,
+    .battery_voltage_only = true,
     .psram_mib = 8,
 };
 

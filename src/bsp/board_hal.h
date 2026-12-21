@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
+#include "core/battery.h"
 #include "core/features.h"
 #include "esp_err.h"
 
@@ -42,6 +44,7 @@ public:
     BoardDimensions dimensions() const;
     TouchSample read_touch();
     ButtonSample read_buttons();
+    std::optional<BatteryStatus> read_battery();
 
     bool read_prism_tap(bool visible, bool prism);
 

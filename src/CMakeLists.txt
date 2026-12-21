@@ -25,6 +25,7 @@ idf_component_register(
     INCLUDE_DIRS "." "../include"
     PRIV_INCLUDE_DIRS ".." "bsp"
     PRIV_REQUIRES
+        esp_adc
         esp_app_format
         esp_http_server
         esp_driver_gpio

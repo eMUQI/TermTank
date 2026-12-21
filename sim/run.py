@@ -141,6 +141,7 @@ class SimBoardInfo(ctypes.Structure):
         ("width_mm", ctypes.c_float),
         ("height_mm", ctypes.c_float),
         ("capacity_halves", ctypes.c_int32),
+        ("battery_supported", ctypes.c_int32),
     ]
 
 
@@ -205,6 +206,7 @@ def board_catalog(lib):
             "width_mm": round(board.width_mm, 3),
             "height_mm": round(board.height_mm, 3),
             "capacity_halves": board.capacity_halves,
+            "battery_supported": bool(board.battery_supported),
         })
     return result
 
@@ -366,6 +368,8 @@ def load_library():
     lib.sim_add_points.argtypes = [ctypes.c_uint32]
     lib.sim_grow_weeds.argtypes = []
     lib.sim_menu_fixture.argtypes = []
+    lib.sim_cycle_battery.argtypes = []
+    lib.sim_cycle_battery.restype = None
     lib.sim_toggle_menu.argtypes = []
     lib.sim_toggle_clock.argtypes = []
     lib.sim_toggle_prism.argtypes = []
@@ -463,6 +467,8 @@ class SimServer:
                 self.lib.sim_add_points(50)
             elif name == "grow_weeds":
                 self.lib.sim_grow_weeds()
+            elif name == "battery":
+                self.lib.sim_cycle_battery()
             elif name == "menu":
                 self.lib.sim_toggle_menu()
             elif name == "clock":

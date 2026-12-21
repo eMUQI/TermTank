@@ -219,6 +219,11 @@ inline constexpr MenuGeometry square_menu_geometry{
     },
 };
 
+inline constexpr std::array<PixelRect, 3> square_battery_tabs{{
+    {12, 12, 86, 76}, {106, 12, 86, 76}, {200, 12, 86, 76},
+}};
+inline constexpr PixelRect square_battery{286, 12, 94, 76};
+
 inline constexpr MenuGeometry round_menu_geometry{
     .header = {
         .band = {102, 24, 262, 38},
@@ -229,6 +234,7 @@ inline constexpr MenuGeometry round_menu_geometry{
         .network_caption = {143, 394, 143, 22},
         .system_close = {304, 369, 67, 54},
         .navigation = {135, 369, 196, 64},
+        .telemetry = {125, 30, 216, 34},
         .tabs = {{{88, 68, 90, 62}, {188, 68, 90, 62}, {288, 68, 90, 62}}},
         .notice = {104, 17, 258, 51},
     },

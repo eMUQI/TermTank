@@ -8,6 +8,7 @@
 #include "components/display/axs15231b/axs15231b.h"
 #include "components/display/pwm_backlight.h"
 #include "components/i2c_bus.h"
+#include "components/power/adc_battery.h"
 #include "components/input/gpio_buttons.h"
 #include "components/power/tca9554/tca9554.h"
 #include "components/touch/axs15231b/axs15231b.h"
@@ -68,6 +69,7 @@ i2c_master_bus_handle_t control_bus = nullptr;
 Tca9554 expander;
 bool backlight_enabled = false;
 PrismMotion motion;
+AdcBattery battery_monitor{ADC_CHANNEL_3};  // GPIO4, BAT_ADC
 
 esp_err_t init_display_control()
 {
@@ -121,6 +123,9 @@ BoardInitResult BoardHal::init()
         ESP_LOGW(TAG, "Touch unavailable: %s", esp_err_to_name(result));
     }
     motion.init(control_bus);
+    if (const auto battery = battery_monitor.init(); battery != ESP_OK) {
+        ESP_LOGW(TAG, "Battery monitor unavailable: %s", esp_err_to_name(battery));
+    }
     return {ESP_OK, {.touch = result == ESP_OK, .imu = motion.available()}};
 }
 
@@ -150,6 +155,12 @@ TouchSample BoardHal::read_touch()
 ButtonSample BoardHal::read_buttons()
 {
     return {.feed = gpio_get_level(feed_button) == 0, .power = gpio_get_level(power_button) == 0};
+}
+
+std::optional<BatteryStatus> BoardHal::read_battery()
+{
+    // The ETA6098 STAT output drives LED1 and has no MCU input on Rev1.1.
+    return battery_monitor.read(false);
 }
 
 bool BoardHal::read_prism_tap(bool visible, bool prism)

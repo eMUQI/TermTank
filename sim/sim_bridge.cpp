@@ -471,6 +471,7 @@ struct Simulator {
     }
     UsbCompanion companion{};
     TouchMenu menu{};
+    unsigned battery_preset{};
     Gestures gestures{};
     BoardHal board;
     TouchSample touch_sample{};
@@ -558,6 +559,7 @@ struct Simulator {
                      save_tokens, features, storage_handle_ready ? storage.load_console_tokens() : ConsoleTokens{});
         console_enabled = !storage_handle_ready || storage.load_console_enabled();
         menu = {};
+        battery_preset = 0;
         menu.set_features(features);
         menu.set_provisioning(provisioning);
         menu.set_console_status(console_enabled, console.paired_count());
@@ -919,7 +921,7 @@ bool sim_board_info(int index, tt::SimBoardInfo* out)
     *out = {entry.slug, hardware.model_name, hardware.display_name, hardware.vendor,
             hardware.width(), hardware.height(),
             static_cast<int32_t>(hardware.shape), static_cast<int32_t>(entry.profile->ui.menu_layout),
-            hardware.width_mm, hardware.height_mm, entry.profile->scene.capacity_halves};
+            hardware.width_mm, hardware.height_mm, entry.profile->scene.capacity_halves, hardware.battery_supported};
     return true;
 }
 
@@ -1150,6 +1152,26 @@ void sim_menu_fixture()
         fish.age_seconds = std::max(fish.age_seconds, release_confirmation_age);
     }
     s.restore_aquarium(snapshot, 71);
+}
+
+void sim_cycle_battery()
+{
+    auto& s = tt::sim();
+    const auto& hardware = s.profile().hardware;
+    if (!hardware.battery_supported) {
+        return;
+    }
+    const bool estimated = !hardware.is_amoled;
+    const std::optional<tt::BatteryStatus> presets[]{
+        std::nullopt, tt::BatteryStatus{80, false, estimated}, tt::BatteryStatus{20, false, estimated},
+        tt::BatteryStatus{40, true, estimated}, tt::BatteryStatus{100, false, estimated},
+    };
+    s.battery_preset = (s.battery_preset + 1) % std::size(presets);
+    if (hardware.battery_voltage_only && presets[s.battery_preset] && presets[s.battery_preset]->charging) {
+        ++s.battery_preset;
+    }
+    s.menu.set_battery(presets[s.battery_preset]);
+    s.render(0.f);
 }
 
 void sim_toggle_menu()

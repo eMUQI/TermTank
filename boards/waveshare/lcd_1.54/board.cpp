@@ -5,6 +5,7 @@
 #include "components/display/pwm_backlight.h"
 #include "components/display/st7789/panel.h"
 #include "components/i2c_bus.h"
+#include "components/power/adc_battery.h"
 #include "components/touch/cst816/touch.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
@@ -37,6 +38,8 @@ constexpr gpio_num_t i2c_clock = GPIO_NUM_41;
 constexpr gpio_num_t feed_button = GPIO_NUM_0;
 constexpr gpio_num_t power_button = GPIO_NUM_5;
 constexpr gpio_num_t battery_hold = GPIO_NUM_2;
+constexpr gpio_num_t charge_status = GPIO_NUM_3;
+constexpr adc_channel_t battery_channel = ADC_CHANNEL_0;  // GPIO1, VBAT / 3
 constexpr gpio_num_t amplifier_enable = GPIO_NUM_7;
 constexpr display::PwmBacklight backlight{
     .pin = backlight_pin,
@@ -56,6 +59,17 @@ touch::Cst816Touch touch_input;
 PrismMotion motion;
 uint8_t brightness{};
 bool backlight_ready{};
+AdcBattery battery_monitor{battery_channel};
+
+esp_err_t init_battery()
+{
+    gpio_config_t pin{};
+    pin.pin_bit_mask = 1ULL << charge_status;
+    pin.mode = GPIO_MODE_INPUT;
+    pin.pull_up_en = GPIO_PULLUP_ENABLE;
+    ESP_RETURN_ON_ERROR(gpio_config(&pin), TAG, "Configure charger status");
+    return battery_monitor.init();
+}
 
 esp_err_t apply_backlight(uint8_t percent)
 {
@@ -164,6 +178,9 @@ BoardInitResult BoardHal::init()
         ESP_LOGW(TAG, "Touch unavailable: %s", esp_err_to_name(result));
     }
     motion.init(sensor_bus);
+    if (const auto battery = init_battery(); battery != ESP_OK) {
+        ESP_LOGW(TAG, "Battery monitor unavailable: %s", esp_err_to_name(battery));
+    }
     return {ESP_OK, {.touch = result == ESP_OK, .imu = motion.available()}, power_off};
 }
 
@@ -180,6 +197,11 @@ TouchSample BoardHal::read_touch()
 ButtonSample BoardHal::read_buttons()
 {
     return {.feed = gpio_get_level(feed_button) == 0, .power = gpio_get_level(power_button) == 0};
+}
+
+std::optional<BatteryStatus> BoardHal::read_battery()
+{
+    return battery_monitor.read(gpio_get_level(charge_status) == 0);
 }
 
 bool BoardHal::read_prism_tap(bool visible, bool prism)

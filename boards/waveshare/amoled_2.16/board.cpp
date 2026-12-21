@@ -8,6 +8,7 @@
 #include "components/display/co5300/co5300.h"
 #include "components/i2c_bus.h"
 #include "components/input/gpio_buttons.h"
+#include "components/power/axp2101.h"
 #include "components/power/reset_gpio.h"
 #include "components/touch/cst92xx/cst92xx.h"
 
@@ -63,6 +64,7 @@ constexpr display::PanelInstruction panel_init[]{
 display::Co5300 panel;
 touch::Cst92xx touch_panel;
 PrismMotion motion;
+Axp2101 pmic;
 
 esp_err_t init_touch(i2c_master_bus_handle_t* bus)
 {
@@ -86,6 +88,7 @@ BoardInitResult BoardHal::init()
         ESP_LOGW(TAG, "Touch unavailable: %s", esp_err_to_name(result));
     }
     motion.init(bus);
+    pmic.init(bus);
     return {ESP_OK, {.touch = result == ESP_OK, .imu = motion.available()}};
 }
 
@@ -109,6 +112,11 @@ TouchSample BoardHal::read_touch()
 ButtonSample BoardHal::read_buttons()
 {
     return {.feed = gpio_get_level(feed_button) == 0, .power = gpio_get_level(power_button) != 0};
+}
+
+std::optional<BatteryStatus> BoardHal::read_battery()
+{
+    return pmic.read_battery();
 }
 
 bool BoardHal::read_prism_tap(bool visible, bool prism)
