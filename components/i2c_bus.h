@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Waveshare
 // SPDX-FileCopyrightText: 2021-2026 Espressif Systems (Shanghai) CO LTD
 // SPDX-License-Identifier: Apache-2.0
+// Modified by TermTank contributors.
 
 #pragma once
 

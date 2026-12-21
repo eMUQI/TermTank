@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025 Waveshare
 // SPDX-FileCopyrightText: 2023-2025 Espressif Systems (Shanghai) CO LTD
 // SPDX-License-Identifier: Apache-2.0
+// Modified by TermTank contributors.
 
 #include "bsp/board_hal.h"
 #include "board_profiles.h"
