@@ -43,7 +43,7 @@ jobs:
         run: python3 tests/test_render_parity.py
       - name: Menu replay and control geometry
         run: python3 tests/test_menu.py --stress-rounds 2 --geometry
-      - name: Legacy RGB565 frame baseline
+      - name: RGB565 frame baseline
         run: >-
           python3 tests/frame_baseline.py --hashes-only
           --expected tests/fixtures/frame_hashes.json
