@@ -28,7 +28,7 @@
 | [ESP32-S3-Touch-LCD-1.54](https://www.waveshare.net/shop/ESP32-S3-Touch-LCD-1.54.htm) | 240 × 240 方屏 | 16 MiB | `lcd_1.54` | `BOOT` |
 | [ESP32-S3-Touch-LCD-3.49 V2](https://www.waveshare.com/esp32-s3-touch-lcd-3.49.htm) | 640 × 172 宽屏 | 16 MiB | `lcd_3.49` | `BOOT` |
 
-1.54 英寸请选[触控版](boards/waveshare/lcd_1.54/README.md)。3.49 英寸仅支持 PCB 丝印为 `Rev1.1` 的 V2 版，使用 USB 供电。
+1.54 英寸请选[触控版](boards/waveshare/lcd_1.54/README.md)。3.49 英寸仅支持 PCB 丝印为 `Rev1.1` 的 V2 版，使用 USB 供电。各板型的支持等级与使用限制见[板型支持表](docs/boards.md)。
 
 [首次安装](docs/installation.md#首次安装或清空重装)时，使用对应板型的 `*_merged.bin`。整包写入会清空鱼缸存档和已保存的 Wi-Fi 配置。启动后，从屏幕底部上滑打开菜单，试试在「造景」里切换主题。
 
