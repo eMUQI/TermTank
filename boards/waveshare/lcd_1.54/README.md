@@ -6,7 +6,7 @@
 | 触控 | CST816D，I²C 地址 `0x15`，使用 Espressif CST816S 组件 |
 | IMU | QMI8658，与触控共用 400 kHz I²C 0 |
 | 存储 | 16 MiB Flash，8 MiB 八线 PSRAM |
-| 按键 | BOOT 投喂、双击敲玻璃、长按切换棱镜。PWR 短按切换屏幕，电池供电时长按后松开，设计为保存鱼缸并关机，待实机验证 |
+| 按键 | BOOT 投喂、双击敲玻璃、长按切换棱镜。PWR 短按切换屏幕，电池供电时长按后松开，固件仅在存档成功后拉低 GPIO2，详见[关机限制](../../../docs/boards.md#lcd-154-电池供电) |
 | 电源 | GPIO2 保持电池供电，GPIO7 禁用功放 |
 
 硬件引脚与初始化顺序来自 [1.54 硬件核对](hardware.md) 和 [Waveshare 出厂示例 `cf676aa6`](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-1.54/tree/cf676aa6351b7580c79f6d50a1a296a68e149273/examples/ESP32-S3-Touch-LCD-1.54-demo/ESP-IDF-5.5.1/01_factory)。
