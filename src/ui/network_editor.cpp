@@ -81,7 +81,7 @@ const char* network_label(NetworkClockStatus status)
     case NetworkClockStatus::Connected: return "已连接";
     case NetworkClockStatus::Syncing: return "校时中";
     case NetworkClockStatus::Synchronized: return "已校时";
-    case NetworkClockStatus::AuthenticationFailed: return "密码错误";
+    case NetworkClockStatus::AuthenticationFailed: return "请确认密码";
     case NetworkClockStatus::NetworkNotFound: return "找不到网络";
     case NetworkClockStatus::SaveFailed: return "保存失败";
     case NetworkClockStatus::SyncFailed: return "校时失败";
@@ -219,7 +219,7 @@ void NetworkEditor::draw(Canvas& canvas, const BoardProfile& board, int w, int h
                     box.wide ? "开启路由器 2.4 GHz" : router_hint, danger);
     } else if (error_ != NetworkClockStatus::Off) {
         small.label(status, error_ == NetworkClockStatus::AuthenticationFailed && !box.wide ?
-                    "密码错误，请重新输入" : network_label(error_), danger);
+                    "连接失败，请确认密码" : network_label(error_), danger);
     } else {
         char text[56];
         const char* letter_case = uppercase_ ? "大写" : "小写";
@@ -408,6 +408,12 @@ void NetworkMenu::update(bool keyboard_available)
         return;
     }
     if (!joining_) {
+        if (page_ == Page::Keyboard && editor_.has_connection_error() && network_->online() &&
+            network_->configuration_accepted() && std::string_view(editor_.ssid()) == network_->ssid()) {
+            editor_ = {};
+            page_ = Page::List;
+            scroll_ = 0;
+        }
         if ((page_ == Page::Console || page_ == Page::ClearPairing) && !network_->has_saved_network()) {
             page_ = Page::List;
         }

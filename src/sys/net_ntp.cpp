@@ -1,4 +1,5 @@
 #include "net_ntp.h"
+#include "provisioning.h"
 
 #include <cstdio>
 #include <cstring>
@@ -210,6 +211,7 @@ esp_err_t NetworkClock::start_connection(bool single_attempt, bool persist_on_ip
         return fail(result);
     }
     single_attempt_ = single_attempt;
+    retry_join_ = single_attempt && persist_on_ip;
     persist_on_ip_ = persist_on_ip;
     connect_deadline_us_ = esp_timer_get_time() + connection_timeout_us;
     status_ = NetworkClockStatus::Connecting;
@@ -226,26 +228,29 @@ esp_err_t NetworkClock::fail(esp_err_t error, NetworkClockStatus status)
     return error;
 }
 
-void NetworkClock::save_verified_network()
+esp_err_t NetworkClock::save_verified_network()
 {
-    const auto deadline = connect_deadline_us_;
     wifi_config_t verified{};
     esp_err_t result = esp_wifi_get_config(WIFI_IF_STA, &verified);
     if (result == ESP_OK) {
-        result = prepare(true);
+        // Change only the RAM copy so the driver persists the verified configuration
+        // even when it skips writes for unchanged settings.
+        wifi_config_t empty{};
+        result = esp_wifi_set_config(WIFI_IF_STA, &empty);
+    }
+    if (result == ESP_OK) {
+        result = esp_wifi_set_storage(WIFI_STORAGE_FLASH);
     }
     if (result == ESP_OK) {
         result = esp_wifi_set_config(WIFI_IF_STA, &verified);
     }
+    wipe_provisioning_password({reinterpret_cast<char*>(verified.sta.password), sizeof(verified.sta.password)});
     if (result != ESP_OK) {
-        fail(result, NetworkClockStatus::SaveFailed);
-        return;
+        return fail(result, NetworkClockStatus::SaveFailed);
     }
-    std::memcpy(saved_ssid_.data(), verified.sta.ssid, sizeof(verified.sta.ssid));
-    ssid_ = saved_ssid_;
-    if (start_connection(true, false) == ESP_OK) {
-        connect_deadline_us_ = deadline;
-    }
+    saved_ssid_ = ssid_;
+    persist_on_ip_ = false;
+    return ESP_OK;
 }
 
 void NetworkClock::scan()
@@ -394,7 +399,7 @@ void NetworkClock::stop_radio()
     ip_.fill(0);
     rssi_ = 0;
     configuration_accepted_ = false;
-    persist_on_ip_ = single_attempt_ = false;
+    persist_on_ip_ = single_attempt_ = retry_join_ = false;
     connect_deadline_us_ = next_poll_us_ = next_connect_us_ = 0;
     if (scan_status_ == NetworkScanStatus::Scanning) {
         cancel_scan();
@@ -481,6 +486,12 @@ void NetworkClock::tick_radio(int64_t now_us, bool time_sync_enabled)
         const bool disconnected = auth_failed || not_found || link == Link::Disconnected;
         const auto failure = auth_failed ? NetworkClockStatus::AuthenticationFailed :
                              not_found ? NetworkClockStatus::NetworkNotFound : NetworkClockStatus::Error;
+        if (single_attempt_ && retry_join_ && disconnected && !not_found && !expired) {
+            retry_join_ = false;
+            link_ = Link::Ready;
+            next_connect_us_ = now_us + 1'000'000;
+            return;
+        }
         if (single_attempt_ && (disconnected || expired)) {
             fail(ESP_FAIL, failure);
             return;
@@ -515,12 +526,11 @@ void NetworkClock::tick_radio(int64_t now_us, bool time_sync_enabled)
         return;
     }
 
-    if (persist_on_ip_) {
-        save_verified_network();
+    if (persist_on_ip_ && save_verified_network() != ESP_OK) {
         return;
     }
     connect_deadline_us_ = 0;
-    single_attempt_ = false;
+    single_attempt_ = retry_join_ = false;
     if (!configuration_accepted_ || link_changed) {
         scan_results_.remove(ssid_.data());
         configuration_accepted_ = true;

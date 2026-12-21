@@ -84,7 +84,7 @@ private:
     esp_err_t start_radio();
     esp_err_t start_connection(bool single_attempt, bool persist_on_ip);
     esp_err_t fail(esp_err_t error, NetworkClockStatus status = NetworkClockStatus::Error);
-    void save_verified_network();
+    esp_err_t save_verified_network();
     void update_scan(Link link, int64_t now_us);
     void cancel_scan();
     void update_sntp(int64_t now_us);
@@ -114,6 +114,7 @@ private:
     int64_t connect_deadline_us_{};
     int64_t sync_deadline_us_{};
     bool single_attempt_{};
+    bool retry_join_{};
     bool persist_on_ip_{};
     bool configuration_accepted_{};
     bool initialized_{};

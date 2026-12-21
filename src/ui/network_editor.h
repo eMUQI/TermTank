@@ -23,6 +23,7 @@ public:
 
     void open(const NetworkAccessPoint* ap);
     void set_error(NetworkClockStatus status) { error_ = status; }
+    bool has_connection_error() const { return error_ != NetworkClockStatus::Off && error_ != NetworkClockStatus::SaveFailed; }
     const char* ssid() const { return ssid_.data(); }
     const char* password() const { return password_.data(); }
 
