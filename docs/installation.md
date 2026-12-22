@@ -2,7 +2,7 @@
 
 当前版本通过 USB 安装和升级。以下示例使用 v1.0.0 的 `amoled_2.16` 固件和 Windows PowerShell。
 
-1. 对照[开发板列表](../README.md#有开发板)确认型号和固件标识。从[发布页](https://github.com/eMUQI/TermTank/releases/latest)下载并解压 `termtank_v<版本号>_release.zip`。
+1. 对照[开发板列表](../README.zh-CN.md#有开发板)确认型号和固件标识。从[发布页](https://github.com/eMUQI/TermTank/releases/latest)下载并解压 `termtank_v<版本号>_release.zip`。
 2. 用 USB 数据线连接开发板，关闭占用串口的程序。在解压目录打开 PowerShell，将命令中的 `COMx` 换成实际串口，文件名换成对应版本和板型的文件名。
 3. 使用 esptool 5.x。尚未安装时运行 `python -m pip install "esptool>=5,<6"`。
 4. 打开 `manifest.json`，在 `boards` 中找到对应固件标识。写入前用 `Get-FileHash 文件名 -Algorithm SHA256` 核对每个镜像的摘要和清单中的 `sha256`，并确认写入地址与 `offset` 一致。
