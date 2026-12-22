@@ -1,6 +1,6 @@
 # TermTank 使用指南
 
-[返回首页](../README.md) · [固件安装与升级](installation.md)
+[返回首页](../README.zh-CN.md) · [固件安装与升级](installation.md)
 
 ## 交互方式
 
