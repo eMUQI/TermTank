@@ -14,22 +14,18 @@ Keep a tank of ASCII fish on an ESP32-S3 touchscreen. Tap the water and the shoa
 
 - **Meet the residents.** Silver Minnows cruise in shoals while crabs wait for food to sink to the floor. Swipe across the seaweed to trim it, collect bubble points, and unlock new species—9 regular creatures plus 3 hidden secrets.
 - **Use it as a desk clock.** Pick a theme, turn on the clock, and set the time manually or sync over Wi-Fi. At night the fish slow down, and AMOLED displays dim automatically.
-- **Try prism mode.** A beam-splitter prism makes the fish appear to float above your desk. [See it by day and night](#float-your-fish-in-midair)
+- **[Try prism mode](#float-your-fish-in-midair).** Turn your tank into a see-through desk clock.
 - **Check on your tank from a phone.** An optional LAN web console lets you watch a live preview, feed the fish, and unlock or add species. [Phone setup & web console](docs/user-guide.md#手机配网)
 
 ## Float Your Fish in Midair
 
-Place a beam-splitter prism on the display to see the fish reflected in the glass. In daylight, you can see the desk through the shoal. Turn off the lights and the glowing fish and seaweed seem to float in midair.
+For the Waveshare ESP32-S3-Touch-AMOLED-2.16, we recommend a **40 × 40 × 40 mm beam-splitter cube**. Lay the display face up and center the cube on it.
 
 | Day · See-through tank | Night · Floating clock |
 |:---:|:---:|
 | <img src="docs/images/prism-day.webp" width="330" alt="Side view in daylight with Silver Minnows swimming above seaweed and the desk visible through the prism"> | <img src="docs/images/prism-night.webp" width="330" alt="Front view at night with fish swimming beneath a glowing clock in the prism"> |
 
-[Set the mirror direction](docs/user-guide.md#分光棱镜) to match the prism’s orientation. Close the menu and hold the feed button for 1 second to enter prism mode. Hold it again for 1 second to exit.
-
-- **Pure black background.** The status bar disappears so the fish and seaweed stand out.
-- **Tap to feed.** Touch input pauses in prism mode. Press the feed button once to feed the fish. On boards with a QMI8658 motion sensor, you can also tap the top of the case.
-- **Floating clock.** To get the look shown on the right, enable the clock and set the time before entering prism mode.
+[Set the mirror direction](docs/user-guide.md#分光棱镜) to match the cube’s orientation. With the menu closed, hold the feed button for 1 second to enter or exit prism mode. Touch input is disabled in prism mode. Press the feed button to feed the fish, or tap the top of the case on boards with a QMI8658 sensor.
 
 ## Quick Start
 
