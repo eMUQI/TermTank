@@ -56,6 +56,7 @@ if(EXISTS "${TT_BOARD_DIR}/sdkconfig.defaults")
 endif()
 
 option(TT_WEB_CONSOLE "Build the local web console" ON)
+option(TT_TAP_DIAGNOSTICS "Stream accelerometer batches and top tap decisions over USB" OFF)
 option(TT_STRESS "Build the serial-driven stress probe" OFF)
 option(TT_CRASH_CHECKS "Enable stack protector and heap poisoning" OFF)
 if(TT_CRASH_CHECKS)

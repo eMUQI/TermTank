@@ -1,5 +1,9 @@
 #pragma once
 
+#ifdef TT_TAP_DIAGNOSTICS
+#include <cstdio>
+#endif
+
 #include "motion_tap.h"
 #include "components/motion/qmi8658/qmi8658.h"
 
@@ -13,24 +17,63 @@ public:
     bool read_tap(const BoardHardware& hardware, bool visible, bool prism)
     {
         Qmi8658::AccelerationBatch batch;
-        if (!sensor_.read_acceleration(visible, prism, batch)) {
+#ifdef TT_TAP_DIAGNOSTICS
+        // Capture motion in normal view without enabling feeding outside prism mode.
+        const bool recording = true;
+        const auto now = esp_timer_get_time();
+        if (now >= next_report_) {
+            std::printf("TT:IMU %d %d %d\n", visible, prism, sensor_.available());
+            next_report_ = now + 1'000'000;
+        }
+#else
+        const bool recording = prism;
+#endif
+        if (!sensor_.read_acceleration(visible, recording, batch)) {
             return false;
         }
-        if (batch.discontinuity) {
+        if (!prism || batch.discontinuity) {
             detector_.reset_sample();
         }
-        if (batch.latest_only) {
-            detector_.sample(hardware, batch.at(batch.count - 1), batch.newest_at);
-            return false;
-        }
+#ifdef TT_TAP_DIAGNOSTICS
+        uint32_t hits = 0;
+#endif
+        // On AMOLED 2.16, skip the last FIFO sample if its Z-axis high byte
+        // is 0x80 to prevent a false tap from a sudden acceleration change.
+        const bool invalid_tail = hardware.type == BOARD_AMOLED_2_16 && batch.count &&
+                                  batch.data[batch.count * 6 - 1] == 0x80;
+        const size_t valid_count = batch.count - invalid_tail;
         bool tapped = false;
-        for (size_t i = 0; i < batch.count; ++i) {
-            tapped |= detector_.sample(hardware, batch.at(i), batch.time_at(i));
+        for (size_t i = batch.latest_only ? batch.count - 1 : 0; i < valid_count; ++i) {
+            if (prism && detector_.sample(hardware, batch.at(i), batch.time_at(i))) {
+                tapped = true;
+#ifdef TT_TAP_DIAGNOSTICS
+                hits |= 1u << i;
+#endif
+            }
         }
-        return tapped;
+#ifdef TT_TAP_DIAGNOSTICS
+        if (batch.count) {
+            // Each line contains one FIFO batch in the original little-endian byte order.
+            constexpr char hex[] = "0123456789abcdef";
+            std::array<char, 2 * std::tuple_size_v<decltype(batch.data)> + 1> data;
+            for (size_t i = 0; i < batch.count * 6; ++i) {
+                data[2 * i] = hex[batch.data[i] >> 4];
+                data[2 * i + 1] = hex[batch.data[i] & 15];
+            }
+            data[batch.count * 12] = 0;
+            std::printf("TT:TAP %u %lld %d %d %d %u %s\n", sequence_++, batch.newest_at,
+                        prism, batch.discontinuity, batch.latest_only | (invalid_tail << 1),
+                        static_cast<unsigned>(hits), data.data());
+        }
+#endif
+        return tapped && !batch.latest_only;
     }
 
 private:
+#ifdef TT_TAP_DIAGNOSTICS
+    unsigned sequence_{};
+    int64_t next_report_{};
+#endif
     Qmi8658 sensor_;
     TopTapDetector detector_;
 };

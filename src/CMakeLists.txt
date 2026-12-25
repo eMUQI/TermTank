@@ -73,6 +73,10 @@ if(TT_WEB_CONSOLE)
     target_add_binary_data(${COMPONENT_LIB} "${console_gzip}" BINARY)
 endif()
 
+if(TT_TAP_DIAGNOSTICS)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE TT_TAP_DIAGNOSTICS)
+endif()
+
 if(TT_STRESS)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TT_STRESS_TEST)
 endif()
