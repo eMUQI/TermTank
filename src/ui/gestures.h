@@ -182,6 +182,12 @@ public:
         return {now, hud_opacity_, trail.subspan(first_live - trail.begin()), progress, menu_open};
     }
 
+    void cancel_current_touch()
+    {
+        consumed_ = held_;
+        tap_time_.reset();
+    }
+
     void cancel_pending_tap() { tap_time_.reset(); }
 
     void reset()

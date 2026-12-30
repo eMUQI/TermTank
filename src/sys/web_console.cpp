@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "core/ecosystem.h"
+#include "sys/aquarium_backup.h"
 #include "sys/json_string.h"
 #include "sys/net_ntp.h"
 
@@ -227,6 +228,57 @@ ConsoleResponse error(int status, const char* code, const char* text)
     return {status, std::move(body)};
 }
 
+ConsoleResponse read_backup(std::string_view body, const BoardProfile& board, EcosystemSave& saved)
+{
+    JsonObject json{body};
+    std::array<std::optional<std::string_view>, 3> values;
+    constexpr std::array<std::string_view, 3> keys{"format", "board", "data"};
+    const auto invalid = [] { return error(400, "invalid_backup", "备份文件已损坏或内容无效"); };
+    if (!json.take('{')) {
+        return invalid();
+    }
+    do {
+        const auto key = json.string();
+        if (!key || !json.take(':')) {
+            return invalid();
+        }
+        const auto field = std::ranges::find(keys, *key);
+        const auto value = json.string();
+        if (field == keys.end() || !value || values[field - keys.begin()]) {
+            return invalid();
+        }
+        values[field - keys.begin()] = value;
+    } while (json.take(','));
+    if (!json.take('}') || !json.finished() || !values[0] || !values[1] || !values[2]) {
+        return invalid();
+    }
+    if (*values[0] != aquarium_backup_format) {
+        return error(400, "backup_version", "此备份格式或版本不受支持");
+    }
+    if (*values[1] != board.hardware.firmware_slug) {
+        return error(409, "backup_board", "备份与当前鱼缸的板型不匹配");
+    }
+    if (!decode_aquarium_backup(*values[2], saved) || !Ecosystem::valid_save(board, saved) ||
+        saved.has_weed_traits > 1 || saved.has_round_weed_traits > 1 ||
+        (!board.scene.prism_square_crop && saved.prism_weed_count) ||
+        saved.fish_count > board.scene.max_fish_cap) {
+        return invalid();
+    }
+    unsigned capacity = 0;
+    for (size_t i = 0; i < saved.fish_count; ++i) {
+        const auto& fish = saved.fish[i];
+        if (fish.birth_unix_seconds > 253402300799ULL) {
+            return invalid();
+        }
+        capacity += TT_SPECIES[fish.species].capacity_halves;
+    }
+    if (capacity > board.scene.capacity_halves) {
+        return invalid();
+    }
+    return {200, R"({"fish_count":)" + std::to_string(saved.fish_count) +
+                 R"(,"points":)" + std::to_string(saved.points) + "}"};
+}
+
 ConsoleResponse settings_json(const Settings& settings, const Features& features)
 {
     const auto values = read_settings(settings);
@@ -320,12 +372,13 @@ ConsoleResponse status_json(const ConsoleStatus& status, const Features& feature
 }
 
 void WebConsole::init(Random random, void* storage, SaveTokens save_tokens, const Features& features,
-                      const ConsoleTokens& tokens)
+                      const ConsoleTokens& tokens, SaveAquarium save_aquarium)
 {
     const std::lock_guard lock(mutex_);
     random_ = random;
     storage_ = storage;
     save_tokens_ = save_tokens;
+    save_aquarium_ = std::move(save_aquarium);
     tokens_ = tokens;
     features_ = features;
     expires_at_ = 0;
@@ -396,13 +449,20 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
         status = snapshot_;
         features = features_;
     }
-    if (request.path.size() > max_path || request.body.size() > max_body) {
+    if (request.path.size() > max_path || request.body.size() > body_limit(request.path)) {
         return error(400, "too_long", "请求过长");
     }
     if (!status.board) {
         return error(503, "starting", "鱼缸正在启动");
     }
     if (request.method == "GET") {
+        if (request.path == "/api/backup") {
+            command.action = Action::Backup;
+            std::ranges::copy(request.token, command.token.begin());
+            command.aquarium = std::make_shared<EcosystemSave>();
+            command.board_slug = status.board->hardware.firmware_slug;
+            return enqueue(command);
+        }
         if (request.path == "/api/status") {
             return status_json(status, features);
         }
@@ -423,6 +483,16 @@ ConsoleResponse WebConsole::request(const ConsoleRequest& request)
                 ? enqueue(command) : error(400, "invalid_pair", "配对请求无效");
         }
         std::ranges::copy(request.token, command.token.begin());
+        if (request.path == "/api/backup/preview" || request.path == "/api/backup/restore") {
+            command.aquarium = std::make_shared<EcosystemSave>();
+            auto summary = read_backup(request.body, *status.board, *command.aquarium);
+            if (summary.status != 200 || request.path == "/api/backup/preview") {
+                return summary;
+            }
+            command.action = Action::Restore;
+            command.board_slug = status.board->hardware.firmware_slug;
+            return enqueue(command);
+        }
         if (request.path == "/api/feed" || request.path == "/api/tap") {
             command.action = request.path == "/api/feed" ? Action::Feed : Action::Tap;
             return enqueue(command);
@@ -488,6 +558,10 @@ ConsoleResponse WebConsole::enqueue(const Command& command)
     if (!available()) {
         return error(503, "unavailable", "网页控制台暂不可用");
     }
+    if (command.board_slug && (!snapshot_.board ||
+        std::string_view(command.board_slug) != snapshot_.board->hardware.firmware_slug)) {
+        return error(409, "backup_board", "备份与当前鱼缸的板型不匹配");
+    }
     if (command.action == Action::Settings) {
         for (size_t i = 0; i < fields.size(); ++i) {
             if (command.settings[i] != no_change && !fields[i].available(features_)) {
@@ -519,7 +593,7 @@ ConsoleResponse WebConsole::wait(uint32_t ticket)
         slot->state = slot->state == SlotState::Applied ? SlotState::Free : SlotState::Cancelled;
         return error(503, "timeout", "设备未及时响应");
     }
-    const auto reply = *slot;
+    const auto reply = std::move(*slot);
     slot->state = SlotState::Free;
     lock.unlock();
     if (reply.result == Result::Unauthorized) {
@@ -529,6 +603,9 @@ ConsoleResponse WebConsole::wait(uint32_t ticket)
         return error(503, "unavailable", "网页控制台暂不可用");
     }
     if (reply.result == Result::StorageFailed) {
+        if (reply.command.action == Action::Restore) {
+            return error(503, "restore_failed", "无法写入鱼缸存档");
+        }
         return error(503, "save_failed", "无法保存配对");
     }
     if (reply.result == Result::HiddenAquarium) {
@@ -545,6 +622,14 @@ ConsoleResponse WebConsole::wait(uint32_t ticket)
     }
     if (reply.result == Result::ConfirmRelease) {
         return {409, R"({"code":"confirm_release","error":"请确认放生","confirm":true})"};
+    }
+    if (reply.command.action == Action::Backup) {
+        std::string json = R"({"format":)";
+        append_json_string(json, aquarium_backup_format);
+        json += R"(,"board":)";
+        append_json_string(json, reply.command.board_slug);
+        json += R"(,"data":")" + encode_aquarium_backup(*reply.command.aquarium) + R"("})";
+        return {200, std::move(json)};
     }
     const std::string_view token{reply.reply.data(), reply.reply.size()};
     if (reply.command.action == Action::PairStart) {
@@ -629,6 +714,18 @@ void WebConsole::execute(Slot& slot, int64_t now, Settings& settings, Ecosystem&
         write_settings(settings, command.settings);
         return;
     }
+    if (command.action == Action::Backup) {
+        *command.aquarium = ecosystem.save();
+        return;
+    }
+    if (command.action == Action::Restore) {
+        if (!save_aquarium_(*command.aquarium)) {
+            slot.result = Result::StorageFailed;
+        } else {
+            ecosystem.load_validated_backup(*command.aquarium);
+        }
+        return;
+    }
     if (!aquarium_visible) {
         slot.result = Result::HiddenAquarium;
         return;
@@ -678,19 +775,20 @@ void WebConsole::clear_pairings()
     }
 }
 
-void WebConsole::apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bool aquarium_visible,
+bool WebConsole::apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bool aquarium_visible,
                        bool clear_requested)
 {
     if (clear_requested) {
         clear_pairings();
     }
+    bool restored = false;
     for (size_t i = 0; i < queue_capacity; ++i) {
         size_t index;
         Slot active;
         {
             const std::lock_guard lock(mutex_);
             if (!queued_) {
-                return;
+                break;
             }
             index = queue_[front_];
             front_ = (front_ + 1) % queue_.size();
@@ -704,6 +802,9 @@ void WebConsole::apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bo
             active = slot;
         }
         execute(active, now, settings, ecosystem, aquarium_visible);
+        if (active.command.action == Action::Restore && active.result == Result::Ok) {
+            restored = true;
+        }
         const std::lock_guard lock(mutex_);
         auto& slot = slots_[index];
         if (slot.state == SlotState::Cancelled) {
@@ -716,6 +817,7 @@ void WebConsole::apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bo
             slot.state = SlotState::Applied;
         }
     }
+    return restored;
 }
 
 void WebConsole::publish(const BoardProfile& profile, const Ecosystem& ecosystem, const char* version,

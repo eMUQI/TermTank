@@ -234,6 +234,8 @@ public:
 
     bool init(const BoardProfile& profile, Rect viewport, uint32_t seed,
               const EcosystemSave* saved = nullptr, Vec character_cell = {});
+    static bool valid_save(const BoardProfile& profile, const EcosystemSave& saved);
+    void load_validated_backup(const EcosystemSave& saved);
     void set_viewport(Rect viewport);
     void set_boundary_callback(BoundaryCallback callback) { on_fish_boundary_exit = callback; }
     void step(float dt);

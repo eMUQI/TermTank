@@ -20,6 +20,8 @@ python -m esptool --chip esp32s3 --port COMx write-flash 0x0 termtank_v1.0.0_amo
 
 ## 保留存档升级
 
+若当前固件的网页控制台提供「鱼缸备份」，可先[下载鱼缸备份](user-guide.md#备份与恢复鱼缸)，以便重装后在同款开发板上恢复养成进度。
+
 适用于已有 TermTank 固件的同款开发板。升级前请关闭整片擦除，先读取当前分区表并核对 SHA-256。
 
 ```powershell

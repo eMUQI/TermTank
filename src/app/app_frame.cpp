@@ -202,7 +202,10 @@ bool AppFrame::update_console(WebConsole& console, bool enabled, bool provisioni
     console.set_available(online);
     const bool clear_pairing = menu_.take_clear_pairing();
     if (online) {
-        console.apply(console_now, settings_, ecosystem_, screen_visible && !menu_.visible(), clear_pairing);
+        if (console.apply(console_now, settings_, ecosystem_, screen_visible && !menu_.visible(), clear_pairing)) {
+            menu_.aquarium_restored();
+            gestures_.cancel_current_touch();
+        }
     } else if (clear_pairing) {
         console.clear_pairings();
     }
