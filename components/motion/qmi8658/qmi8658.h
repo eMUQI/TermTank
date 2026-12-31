@@ -13,7 +13,10 @@ class Qmi8658 {
     static constexpr size_t sample_bytes = 6;
 
 public:
+    enum class Range : uint8_t { G2 = 0x00, G8 = 0x20 };
+
     struct AccelerationBatch {
+        Range range = Range::G8;
         std::array<uint8_t, 32 * sample_bytes> data;
         size_t count{};
         int64_t newest_at{};
@@ -26,7 +29,7 @@ public:
             std::array<float, 3> result;
             for (size_t axis = 0; axis < result.size(); ++axis) {
                 const auto raw = static_cast<int16_t>(sample[axis * 2] | sample[axis * 2 + 1] << 8);
-                result[axis] = raw / 4096.0f;
+                result[axis] = raw / (range == Range::G2 ? 16384.0f : 4096.0f);
             }
             return result;
         }
@@ -40,7 +43,7 @@ public:
 
     bool available() const { return device_ != nullptr; }
 
-    void init(i2c_master_bus_handle_t bus)
+    void init(i2c_master_bus_handle_t bus, Range range = Range::G8)
     {
         constexpr uint8_t address = 0x6B;
         if (!bus || i2c_master_probe(bus, address, timeout_ms) != ESP_OK) {
@@ -61,12 +64,14 @@ public:
         constexpr uint8_t ctrl7 = 0x08;
         constexpr uint8_t accelerometer_off = 0;
         constexpr uint8_t little_endian_auto_increment = 0x40;
-        constexpr uint8_t range_8g_at_250_hz = 0x25;
+        constexpr uint8_t odr_250_hz = 0x05;
+        range_ = range;
         constexpr uint8_t accelerometer_only = 0x01;
         uint8_t identity = 0;
         if (read(who_am_i, &identity, 1) != ESP_OK || identity != 0x05 ||
             write(ctrl7, accelerometer_off) != ESP_OK || write(ctrl1, little_endian_auto_increment) != ESP_OK ||
-            write(ctrl2, range_8g_at_250_hz) != ESP_OK || write(fifo_ctrl, fifo_bypass_32) != ESP_OK ||
+            write(ctrl2, static_cast<uint8_t>(range_) | odr_250_hz) != ESP_OK ||
+            write(fifo_ctrl, fifo_bypass_32) != ESP_OK ||
             write(ctrl7, accelerometer_only) != ESP_OK) {
             disable();
         }
@@ -112,6 +117,7 @@ public:
         if (batch.count == 0) {
             return false;
         }
+        batch.range = range_;
         batch.newest_at = now_us;
         if (!fifo_primed_) {
             fifo_primed_ = true;
@@ -236,6 +242,7 @@ private:
 
     i2c_master_dev_handle_t device_{};
     int64_t next_sample_us_{};
+    Range range_ = Range::G8;
     uint8_t fifo_count_scale_{};
     uint8_t fifo_failures_{};
     uint8_t mode_failures_{};

@@ -21,6 +21,7 @@ inline constexpr BoardHardware hardware{
     .feed_key_label = "KEY3",
     .power_key = PowerKey::Pmic,
     .has_imu = true,
+    .tap_profile = TapProfile::MultiAxis,
     .battery_supported = true,
     .can_power_off = true,
     .psram_mib = 8,

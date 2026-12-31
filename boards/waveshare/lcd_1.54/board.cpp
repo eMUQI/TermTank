@@ -177,7 +177,7 @@ BoardInitResult BoardHal::init()
     if (result != ESP_OK) {
         ESP_LOGW(TAG, "Touch unavailable: %s", esp_err_to_name(result));
     }
-    motion.init(sensor_bus);
+    motion.init(sensor_bus, Qmi8658::Range::G2);
     if (const auto battery = init_battery(); battery != ESP_OK) {
         ESP_LOGW(TAG, "Battery monitor unavailable: %s", esp_err_to_name(battery));
     }

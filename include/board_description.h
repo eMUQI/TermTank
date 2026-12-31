@@ -11,6 +11,8 @@ enum BoardType : uint8_t {
     BOARD_CUSTOM,
 };
 
+enum class TapProfile : uint8_t { Vertical, MultiAxis, SensitiveMultiAxis };
+
 enum ScreenShape : uint8_t {
     SCREEN_SHAPE_RECT,
     SCREEN_SHAPE_ROUND,
@@ -54,6 +56,7 @@ struct BoardHardware {
     const char* feed_key_label{};
     PowerKey power_key{};
     bool has_imu{};
+    TapProfile tap_profile = TapProfile::Vertical;
     uint8_t imu_rotation{};
     float imu_tap_z_delta_g = 0.60f;
     float imu_tap_z_ratio = 2.5f;

@@ -15,6 +15,20 @@ class TopTapDetector {
 public:
     bool sample(const BoardHardware& hardware, Acceleration acceleration, int64_t now_us)
     {
+        if (hardware.tap_profile == TapProfile::SensitiveMultiAxis) {
+            // Establish the vertical axis once per continuous capture. Keep
+            // the lateral axes in cyclic order throughout each tap window.
+            if (!has_sample_) {
+                vertical_axis_ = 2;
+                for (unsigned axis = 0; axis < 2; ++axis) {
+                    if (std::abs(acceleration[axis]) > std::abs(acceleration[vertical_axis_])) {
+                        vertical_axis_ = axis;
+                    }
+                }
+            }
+            acceleration = {acceleration[(vertical_axis_ + 1) % 3],
+                            acceleration[(vertical_axis_ + 2) % 3], acceleration[vertical_axis_]};
+        }
         const auto previous = previous_;
         previous_ = acceleration;
         if (!has_sample_) {
@@ -24,7 +38,7 @@ public:
 
         const float dz = std::abs(acceleration[2] - previous[2]);
         bool lateral_tap = false;
-        if (hardware.type == BOARD_AMOLED_2_16) {
+        if (hardware.tap_profile != TapProfile::Vertical) {
             // Large multi-axis shocks during relocation can be followed by
             // several seconds of lateral vibration as the enclosure settles.
             const float xy = std::max(std::abs(acceleration[0] - previous[0]),
@@ -47,7 +61,8 @@ public:
                 ready_at_ = now_us + 300'000;
                 return true;
             }
-            lateral_tap = sample_lateral(acceleration, now_us) && now_us >= stable_at_;
+            lateral_tap = sample_lateral(acceleration, now_us, hardware.tap_profile) &&
+                          now_us >= stable_at_;
             if (settling || relocating) {
                 return false;
             }
@@ -65,7 +80,7 @@ public:
         }
 
         // The delayed handheld check must not count a direct Z hit twice.
-        const auto vertical_cooldown = hardware.type == BOARD_AMOLED_2_16 ? 500'000 : 300'000;
+        const auto vertical_cooldown = hardware.tap_profile != TapProfile::Vertical ? 500'000 : 300'000;
         ready_at_ = now_us + (lateral_tap ? 170'000 : vertical_cooldown);
         return true;
     }
@@ -121,7 +136,7 @@ private:
 
     // At 250 Hz the first 16 samples establish a quiet baseline. The next 44
     // capture the lateral vibration of the enclosure and vertical desk motion.
-    bool sample_lateral(const Acceleration& a, int64_t now_us)
+    bool sample_lateral(const Acceleration& a, int64_t now_us, TapProfile profile)
     {
         constexpr unsigned window = 60;
         if (count_ < window) {
@@ -144,7 +159,9 @@ private:
             return --confirmation_samples_ == 0;
         }
         // Use the same onset threshold for isolated taps and repeated taps.
-        if (delta(16, 0) + delta(16, 1) < 0.004f) {
+        const bool sensitive = profile == TapProfile::SensitiveMultiAxis;
+        const float onset = delta(16, 0) + delta(16, 1);
+        if (onset < (sensitive ? 0.0016f : 0.004f)) {
             return false;
         }
         // Require a quiet interval before the onset to avoid counting ringing twice.
@@ -188,6 +205,14 @@ private:
                 return false;
             }
         }
+        // A strong lateral swing can bias the window mean even after the
+        // enclosure returns to rest. Confirm the resting position separately.
+        if (sensitive && quiet && horizontal >= 0.007f && vertical < 0.0015f &&
+            lateral_energy > 0.00005f && now_us >= ready_at_ && now_us >= stable_at_) {
+            baseline_ = at(0);
+            confirmation_samples_ = 30;
+            return false;
+        }
         // Reject sustained changes in acceleration or tilt during pickup.
         constexpr unsigned mean_samples = 10;
         for (unsigned axis = 0; axis < 3; ++axis) {
@@ -199,7 +224,7 @@ private:
                 return false;
             }
         }
-        const bool strong = delta(16, 0) + delta(16, 1) >= 0.006f &&
+        const bool strong = onset >= 0.006f &&
                             impulses >= 3 && horizontal >= 0.007f && horizontal > 2 * vertical;
         // Light taps may excite both axes together or produce a short burst
         // dominated by a single lateral axis during the first 48 ms.
@@ -246,7 +271,20 @@ private:
         const bool isolated = now_us >= ready_at_ + 180'000 && sharpness > 1.35f * lateral_energy &&
                               lateral_energy > 0.000060f && lateral_energy > 1.5f * vertical_energy &&
                               vertical < 0.009f && active_samples >= 2 && high[2] - low[2] < 0.010f;
-        if ((light || isolated) && horizontal < 0.014f && now_us >= stable_at_) {
+        // A weak top tap on the LCD 1.54 enclosure can excite opposite
+        // lateral directions. Measure the swing over 52 ms around onset
+        // to avoid accepting an isolated step between FIFO batches.
+        const float swing = std::abs(at(22)[0] - at(9)[0]) + std::abs(at(22)[1] - at(9)[1]);
+        const bool short_tap = swing > 0.0075f && cross < -0.25f * lateral_energy &&
+                               lateral_energy > 0.000004f && vertical < 0.0006f;
+        const bool sustained = onset >= 0.0019f && lateral_energy > 0.0000055f;
+        const bool weak = sensitive && quiet && now_us >= quiet_at_ &&
+                          now_us >= ready_at_ + 100'000 && vertical < 0.002f &&
+                          horizontal < 0.014f && (horizontal >= 0.0016f ||
+                          (sustained && cross < -0.45f * lateral_energy)) &&
+                          lateral_energy > 10 * vertical_energy &&
+                          (short_tap || sustained);
+        if ((light || isolated || weak) && horizontal < 0.014f && now_us >= stable_at_) {
             baseline_ = at(0);
             confirmation_samples_ = 30;
         }
@@ -262,6 +300,7 @@ private:
     int64_t quiet_at_{};
     int64_t stable_at_{};
     int64_t ready_at_{};
+    unsigned vertical_axis_ = 2;
     bool has_sample_{};
 };
 

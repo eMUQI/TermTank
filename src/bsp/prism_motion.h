@@ -11,7 +11,10 @@ namespace tt {
 
 class PrismMotion {
 public:
-    void init(i2c_master_bus_handle_t bus) { sensor_.init(bus); }
+    void init(i2c_master_bus_handle_t bus, Qmi8658::Range range = Qmi8658::Range::G8)
+    {
+        sensor_.init(bus, range);
+    }
     bool available() const { return sensor_.available(); }
 
     bool read_tap(const BoardHardware& hardware, bool visible, bool prism)
@@ -37,9 +40,9 @@ public:
 #ifdef TT_TAP_DIAGNOSTICS
         uint32_t hits = 0;
 #endif
-        // On AMOLED 2.16, skip the last FIFO sample if its Z-axis high byte
+        // Skip the last FIFO sample if its Z-axis high byte
         // is 0x80 to prevent a false tap from a sudden acceleration change.
-        const bool invalid_tail = hardware.type == BOARD_AMOLED_2_16 && batch.count &&
+        const bool invalid_tail = hardware.tap_profile != TapProfile::Vertical && batch.count &&
                                   batch.data[batch.count * 6 - 1] == 0x80;
         const size_t valid_count = batch.count - invalid_tail;
         bool tapped = false;
@@ -61,8 +64,10 @@ public:
                 data[2 * i + 1] = hex[batch.data[i] & 15];
             }
             data[batch.count * 12] = 0;
+            const int flags = batch.latest_only | (invalid_tail << 1) |
+                              ((batch.range == Qmi8658::Range::G2) << 2);
             std::printf("TT:TAP %u %lld %d %d %d %u %s\n", sequence_++, batch.newest_at,
-                        prism, batch.discontinuity, batch.latest_only | (invalid_tail << 1),
+                        prism, batch.discontinuity, flags,
                         static_cast<unsigned>(hits), data.data());
         }
 #endif

@@ -22,11 +22,13 @@ def decode(line):
     n = len(data) // 6
     if not 1 <= n <= 32 or len(data) % 6 or not 0 <= int(hits) < 1 << n:
         raise ValueError("invalid FIFO batch")
+    flags = int(flags)
+    latest_only, invalid_tail = flags & 1, flags & 2
+    counts_per_g = 16384 if flags & 4 else 4096
     for i, xyz in enumerate(struct.iter_unpack("<hhh", data)):
-        latest_only, invalid_tail = int(flags) & 1, int(flags) & 2
         used = int(prism) and (not latest_only or i == n - 1) and not (invalid_tail and i == n - 1)
         yield (int(seq), i, int(newest) - 4000 * (n - 1 - i), int(prism),
-               int(reset) if i == 0 else 0, int(used), *(v / 4096 for v in xyz), (int(hits) >> i) & 1)
+               int(reset) if i == 0 else 0, int(used), *(v / counts_per_g for v in xyz), (int(hits) >> i) & 1)
 
 
 def main():

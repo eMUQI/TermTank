@@ -18,6 +18,7 @@ inline constexpr BoardHardware hardware{
     .feed_key_label = "BOOT",
     .power_key = PowerKey::Gpio,
     .has_imu = true,
+    .tap_profile = TapProfile::SensitiveMultiAxis,
     .battery_supported = true,
     .can_power_off = true,
     .psram_mib = 8,
