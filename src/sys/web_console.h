@@ -4,6 +4,8 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -64,19 +66,25 @@ struct ConsoleStatus {
 class WebConsole {
 public:
     static constexpr size_t max_path = 96;
-    static constexpr size_t max_body = 512;
+    static constexpr size_t body_limit(std::string_view path)
+    {
+        return path == "/api/backup/preview" || path == "/api/backup/restore" ? 2048 : 512;
+    }
     static constexpr size_t queue_capacity = 8;
 
     using Random = void (*)(void*, size_t);
     using SaveTokens = bool (*)(void*, const ConsoleTokens&);
 
+    using SaveAquarium = std::function<bool(const EcosystemSave&)>;
+
     void init(Random random, void* storage, SaveTokens save_tokens, const Features& features,
-              const ConsoleTokens& tokens = {});
+              const ConsoleTokens& tokens, SaveAquarium save_aquarium);
     bool available() const { return available_.load(); }
     void set_available(bool available);
     ConsoleResponse request(const ConsoleRequest& request);
     ConsoleResponse wait(uint32_t ticket);
-    void apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bool aquarium_visible, bool clear_requested);
+    // Returns true when a command replaced the live aquarium.
+    bool apply(int64_t now, Settings& settings, Ecosystem& ecosystem, bool aquarium_visible, bool clear_requested);
     void publish(const BoardProfile& profile, const Ecosystem& ecosystem, const char* version,
                  const Settings& settings, unsigned fps_tenths, unsigned heap_free, unsigned psram_free,
                  bool aquarium_visible, const NetworkClock& network, ConsoleDisplay display, bool simulated = false);
@@ -86,7 +94,7 @@ public:
     void clear_pairings();
 
 private:
-    enum class Action { PairStart, Pair, Settings, Unlock, Add, Release, Feed, Tap };
+    enum class Action { PairStart, Pair, Settings, Unlock, Add, Release, Feed, Tap, Backup, Restore };
     enum class Result { Ok, Unauthorized, StorageFailed, Unavailable, HiddenAquarium, UnlockRejected, StockRejected, ConfirmRelease };
     enum class SlotState { Free, Queued, Running, Applied, Done, Cancelled };
 
@@ -98,6 +106,8 @@ private:
         SpeciesId species{};
         bool confirmed{};
         std::array<int, 12> settings{};
+        std::shared_ptr<EcosystemSave> aquarium;
+        const char* board_slug{};
     };
 
     struct Slot {
@@ -128,6 +138,7 @@ private:
     int64_t expires_at_{};
     Random random_{};
     SaveTokens save_tokens_{};
+    SaveAquarium save_aquarium_;
     void* storage_{};
     std::array<Slot, queue_capacity> slots_{};
     std::array<size_t, queue_capacity> queue_{};

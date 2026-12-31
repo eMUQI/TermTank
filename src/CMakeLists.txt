@@ -1,5 +1,5 @@
 if(TT_WEB_CONSOLE)
-    set(console_sources "sys/web_console.cpp" "sys/web_console_http.cpp" "sys/web_console_preview.cpp")
+    set(console_sources "sys/aquarium_backup.cpp" "sys/web_console.cpp" "sys/web_console_http.cpp" "sys/web_console_preview.cpp")
 endif()
 
 idf_component_register(

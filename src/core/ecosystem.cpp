@@ -652,11 +652,11 @@ void Ecosystem::reset_default()
     position_weeds();
 }
 
-bool Ecosystem::restore(const EcosystemSave& saved)
+bool Ecosystem::valid_save(const BoardProfile& profile, const EcosystemSave& saved)
 {
-    const size_t weed_limit = weed_slot_capacity(*profile_);
+    const size_t weed_limit = weed_slot_capacity(profile);
     if (saved.fish_count > kMaxFish ||
-        saved.weed_count > std::min<size_t>(weed_limit, profile_->scene.seaweed_clusters) ||
+        saved.weed_count > std::min<size_t>(weed_limit, profile.scene.seaweed_clusters) ||
         saved.prism_weed_count > kMaxPrismWeeds ||
         (saved.unlocked_mask & kStarterSpecies) != kStarterSpecies ||
         (saved.unlocked_mask & ~kAllSpecies) != 0) {
@@ -678,6 +678,23 @@ bool Ecosystem::restore(const EcosystemSave& saved)
         return false;
     }
 
+    return true;
+}
+
+void Ecosystem::load_validated_backup(const EcosystemSave& saved)
+{
+    const auto utc = wall_clock_at_sync_ ? wall_clock_at_sync_ + static_cast<uint64_t>(elapsed_ - elapsed_at_sync_) : 0;
+    const auto revision = urgent_revision_;
+    init(*profile_, viewport_, random_state_, &saved, character_cell_);
+    set_wall_clock(utc);
+    urgent_revision_ = revision;
+}
+
+bool Ecosystem::restore(const EcosystemSave& saved)
+{
+    if (!valid_save(*profile_, saved)) {
+        return false;
+    }
     points_ = saved.points;
     unlocked_mask_ = saved.unlocked_mask;
     running_seconds_ = saved.running_seconds;

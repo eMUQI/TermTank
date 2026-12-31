@@ -556,7 +556,12 @@ struct Simulator {
             return !context || static_cast<Storage*>(context)->save_console_tokens(tokens) == ESP_OK;
         };
         console.init(fixed_seed ? seeded_console_random : console_random, storage_handle_ready ? &storage : nullptr,
-                     save_tokens, features, storage_handle_ready ? storage.load_console_tokens() : ConsoleTokens{});
+                     save_tokens, features, storage_handle_ready ? storage.load_console_tokens() : ConsoleTokens{},
+                     [this](const EcosystemSave& saved) {
+                         auto current = settings;
+                         current.clock_minutes = static_cast<uint16_t>(app->local_minutes());
+                         return !persistent_wifi || (storage_ready && storage.save(current, saved) == ESP_OK);
+                     });
         console_enabled = !storage_handle_ready || storage.load_console_enabled();
         menu = {};
         battery_preset = 0;

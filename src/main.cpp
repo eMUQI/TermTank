@@ -236,7 +236,11 @@ void run()
     }, heap_caps_free);
     console.init(esp_fill_random, &storage, [](void* context, const ConsoleTokens& tokens) {
         return static_cast<Storage*>(context)->save_console_tokens(tokens) == ESP_OK;
-    }, features, storage.load_console_tokens());
+    }, features, storage.load_console_tokens(), [&](const EcosystemSave& saved) {
+        auto current = settings;
+        current.clock_minutes = static_cast<uint16_t>(app.local_minutes());
+        return storage_ready && storage.save(current, saved) == ESP_OK;
+    });
     bool console_enabled = storage.load_console_enabled();
     menu.set_console_status(console_enabled, console.paired_count());
     const char* console_version = esp_app_get_description()->version;

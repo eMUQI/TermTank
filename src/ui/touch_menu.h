@@ -23,6 +23,13 @@ public:
     }
     void open();
     void open_clock();
+    void aquarium_restored()
+    {
+        archive_index_ = 0;
+        release_pending_.reset();
+        notice_ = nullptr;
+        cancel_press();
+    }
     void set_features(Features features);
     void set_battery(std::optional<BatteryStatus> battery)
     {

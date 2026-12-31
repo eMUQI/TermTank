@@ -38,6 +38,7 @@ CPP_SOURCES = [
     SIM_DIR / "nvs_file.cpp",
     ROOT / "src" / "app" / "app_frame.cpp",
     ROOT / "src" / "sys" / "storage_nvs.cpp",
+    ROOT / "src" / "sys" / "aquarium_backup.cpp",
     ROOT / "src" / "sys" / "web_console.cpp",
     ROOT / "src" / "sys" / "web_console_preview.cpp",
     ROOT / "src" / "core" / "ecosystem.cpp",
@@ -549,7 +550,8 @@ def make_handler(sim_server):
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 length = -1
-            if not 0 <= length <= 512:
+            limit = 2048 if self.path in ("/console/api/backup/preview", "/console/api/backup/restore") else 512
+            if not 0 <= length <= limit:
                 self.close_connection = True
                 self.send_error(400)
                 return

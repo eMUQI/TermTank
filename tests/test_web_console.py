@@ -427,6 +427,40 @@ def check_preview(base, token, sim_meta=None):
         assert sim_meta()["preview_frames"] == stopped, "preview capture continued without subscribers"
 
 
+def check_backup(base, token, save_dir):
+    request(base, "api/backup", expected=401)
+    request(base, "api/creatures/0/add", "POST", {}, token=token)
+    backup = request(base, "api/backup", token=token)
+    assert set(backup) == {"format", "board", "data"}
+    state = request(base, "api/status", token=token)
+    summary = {key: state[key] for key in ("fish_count", "points")}
+    request(base, "api/creatures/0/release", "POST", {"confirm": True}, token=token)
+    assert sim_command(base, "menu")["menu_open"]
+    for action in ("preview", "restore"):
+        path = "api/backup/" + action
+        request(base, path, "POST", backup, expected=401)
+        for patch, status in (({"board": "other_board"}, 409), ({"format": "unknown"}, 400),
+                              ({"data": backup["data"][2:]}, 400)):
+            request(base, path, "POST", backup | patch, expected=status, token=token)
+
+    assert request(base, "api/backup/preview", "POST", backup, token=token) == summary
+    snapshot = next(save_dir.rglob("aquarium_v6"))
+    with tempfile.TemporaryDirectory(dir=snapshot.parent) as directory:
+        original = snapshot.rename(Path(directory) / "original")
+        snapshot.mkdir()
+        try:
+            failure = request(base, "api/backup/restore", "POST", backup, expected=503, token=token)
+            assert failure["code"] == "restore_failed"
+            assert sim_command(base)["fish_count"] == summary["fish_count"] - 1
+        finally:
+            snapshot.rmdir()
+            original.rename(snapshot)
+    request(base, "api/backup/restore", "POST", backup, token=token)
+    state = sim_command(base)
+    assert state["menu_open"] and state["fish_count"] == summary["fish_count"]
+    return summary
+
+
 def check_simulator():
     with tempfile.TemporaryDirectory(prefix="console-") as temp:
         save_dir = Path(temp)
@@ -440,8 +474,11 @@ def check_simulator():
                 if time.monotonic() >= deadline:
                     raise RuntimeError("the simulator did not save the aquarium")
                 time.sleep(.05)
+            restored = check_backup(base, token, save_dir)
 
         with simulator(save_dir) as base:
+            state = request(base, "api/status", token=token)
+            assert all(state[key] == value for key, value in restored.items())
             assert request(base, "api/settings", token=token) == values
             check_creatures(base, token)
             check_preview(base, token, lambda: sim_command(base))

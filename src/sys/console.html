@@ -74,6 +74,8 @@ nav [aria-pressed="true"] { color: var(--accent); border-bottom-color: var(--acc
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
+.backup-panel { margin-top: 16px; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .control-row:last-child, dl div:last-child { border-bottom: 0; }
 .control-row h3 { font-weight: 550; }
 .control-row output { color: var(--accent); font: .9rem var(--mono); }
@@ -376,6 +378,16 @@ body[data-view="pairing"] header { padding-block: 12px; }
             </div>
           </div>
         </div>
+        <div class="panel backup-panel">
+          <h3 data-en="Aquarium backup">鱼缸备份</h3>
+          <p class="detail" data-en="Save your creatures, plants, points and unlocks to a file. Restore it on the same board model.">将生物、水草、气泡点数和解锁进度保存到文件，可在同款开发板上恢复。</p>
+          <div class="backup-actions">
+            <button type="button" id="backup-export" data-en="Download backup">下载备份</button>
+            <button type="button" id="backup-import" data-en="Restore from file">从文件恢复</button>
+            <input type="file" id="backup-file" accept=".json,application/json" hidden>
+          </div>
+          <p class="status-message" id="backup-message" role="status"></p>
+        </div>
       </section>
     </div>
     <aside class="console-aside">
@@ -433,6 +445,10 @@ const errors = {
   not_found: "Species not found.",
   invalid_confirmation: "Invalid confirmation.",
   invalid_setting: "Invalid setting.",
+  invalid_backup: "The backup is damaged or invalid.",
+  backup_version: "This backup format or version is unsupported.",
+  backup_board: "This backup belongs to a different board model.",
+  restore_failed: "Couldn't write the aquarium save.",
   unknown_request: "Unknown request.",
   unsupported: "This device doesn't support that setting.",
   busy: "TermTank is busy. Try again.",
@@ -712,7 +728,7 @@ async function api(path, body) {
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     options.method = 'POST';
-    options.body = JSON.stringify(body);
+    options.body = typeof body === 'string' ? body : JSON.stringify(body);
   }
   const response = await fetch('./api/' + path, options);
   if (!response.ok) {
@@ -843,6 +859,8 @@ function updateControls() {
   for (const control of document.querySelectorAll('#themes button, #display-settings button, #display-settings input, #display-settings select')) {
     control.disabled = busy || !connected || Boolean(control.closest('.control-row')?.hidden);
   }
+  $('backup-export').disabled = busy || !connected;
+  $('backup-import').disabled = busy || !connected;
   if (!creatures) return;
   const hidden = !creatures.aquarium_visible;
   for (const button of [$('feed'), $('tap')]) {
@@ -886,6 +904,55 @@ async function sendCommand(path, body, success = '', confirmRelease = false) {
     updateControls();
   }
 }
+
+async function backupAction(action) {
+  if (busy || !connected) return;
+  busy = true;
+  revision++;
+  updateControls();
+  setMessage('backup-message');
+  try {
+    await action();
+  } catch (error) {
+    if (!authFailure(error)) setMessage('backup-message', error.message, true);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+}
+
+$('backup-export').onclick = () => backupAction(async () => {
+  const backup = await api('backup');
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'termtank-' + backup.board + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+});
+
+$('backup-import').onclick = () => $('backup-file').click();
+$('backup-file').onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  backupAction(async () => {
+    if (file.size > 2048) throw new Error(tr('文件超过鱼缸备份的大小上限。', 'This file is too large for an aquarium backup.'));
+    const data = await file.text();
+    const { fish_count, points } = await api('backup/preview', data);
+    const summary = tr(`备份中有 ${fish_count} 只生物、${points} 气泡点数。`, `This backup contains ${fish_count} creatures and ${points} points.`);
+    if (!window.confirm(summary + '\n\n' + tr('用这份备份覆盖当前鱼缸的养成进度？', 'Replace your current aquarium progress with this backup?'))) return;
+    await api('backup/restore', data);
+    setMessage('backup-message', tr('鱼缸已恢复。', 'Aquarium restored.'));
+    try {
+      await loadSnapshot();
+    } catch (error) {
+      if (!authFailure(error)) markConnection(false);
+    }
+  });
+};
 
 $('feed').onclick = () => sendCommand('feed', {}, tr('已投喂。', "Food added."));
 $('tap').onclick = () => sendCommand('tap', {}, tr('已敲玻璃。', "Tapped the glass."));

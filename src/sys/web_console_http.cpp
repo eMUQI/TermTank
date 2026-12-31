@@ -64,18 +64,18 @@ esp_err_t ConsoleHttp::send_page(httpd_req_t* request)
 
 esp_err_t ConsoleHttp::send_api(httpd_req_t* request)
 {
-    if (request->content_len > WebConsole::max_body) {
+    if (request->content_len > WebConsole::body_limit(request->uri)) {
         httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Request too large");
         return ESP_FAIL;
     }
     auto& console = *static_cast<WebConsole*>(request->user_ctx);
-    char body[WebConsole::max_body];
+    std::string body(request->content_len, '\0');
     size_t received = 0;
     while (received < request->content_len) {
         if (!console.available()) {
             return ESP_FAIL;
         }
-        const int read = httpd_req_recv(request, body + received, request->content_len - received);
+        const int read = httpd_req_recv(request, body.data() + received, request->content_len - received);
         if (read <= 0) {
             return ESP_FAIL;
         }
@@ -89,7 +89,7 @@ esp_err_t ConsoleHttp::send_api(httpd_req_t* request)
         token = std::string_view{authorization}.substr(prefix.size());
     }
     auto response = console.request({request->method == HTTP_GET ? "GET" : "POST",
-                                     request->uri, {body, received}, token});
+                                     request->uri, body, token});
     if (response.ticket) {
         response = console.wait(response.ticket);
     }
