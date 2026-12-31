@@ -129,10 +129,10 @@ def capture_prism(sim, board, capture):
     sim.init(board)
     horizontal, vertical = "prism.mirror_h", "prism.mirror_v"
     for name, change, expected in (
-        ("normal", vertical, (0, 0)),
-        ("horizontal", horizontal, (1, 0)),
         ("both", vertical, (1, 1)),
         ("vertical", horizontal, (0, 1)),
+        ("normal", vertical, (0, 0)),
+        ("horizontal", horizontal, (1, 0)),
     ):
         sim.open_menu()
         sim.tap("menu.tab.system")

@@ -17,8 +17,8 @@ struct Settings {
     uint8_t theme{};
     uint8_t prism_viewport_scale = 100;
     bool prism_enabled{};
-    bool prism_mirror_h{};
-    bool prism_mirror_v = true;
+    bool prism_mirror_h = true;
+    bool prism_mirror_v{};
     bool sonar_visible = true;
     bool clock_enabled{};
     bool ntp_enabled{};
