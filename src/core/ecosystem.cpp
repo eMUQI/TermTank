@@ -496,6 +496,7 @@ bool Ecosystem::init(const BoardProfile& profile, Rect viewport, uint32_t seed,
     companion_bubble_timer_ = 0.0f;
     bubble_timer_ = kBubbleIntervalMin;
     elapsed_ = 0;
+    fireworks_until_ = 0;
     elapsed_at_sync_ = 0;
     wall_clock_at_sync_ = 0;
     next_submarine_request_ = 0;
@@ -1326,6 +1327,15 @@ void Ecosystem::companion_feed()
         spawn_food({x, viewport_.y + viewport_.h / 12.0f}, static_cast<uint8_t>(i % 3), true);
     }
     splash_feed({center(water_).x, viewport_.y + viewport_.h / 12.0f});
+}
+
+void Ecosystem::trigger_new_year_fireworks(bool lantern)
+{
+    fireworks_duration_ = lantern ? kLanternShowSeconds : kNewYearShowSeconds;
+    fireworks_until_ = elapsed_ + fireworks_duration_;
+    if (fish_count_ != 0) {
+        companion_feed();
+    }
 }
 
 void Ecosystem::console_feed()

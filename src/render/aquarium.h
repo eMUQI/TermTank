@@ -15,6 +15,7 @@ struct ClockDate {
     int month;
     int day;
     int weekday;
+    int year{};
 };
 
 enum class ClockSyncState : uint8_t {
@@ -28,10 +29,12 @@ struct ClockDisplay {
     bool known;
     std::optional<ClockDate> date;
     ClockSyncState sync_state = ClockSyncState::Idle;
+    int new_year_countdown = -1;
 };
 
 inline constexpr int64_t kSlashLifeUs = 250'000;
 inline constexpr int64_t kPrismNoticeUs = 2'500'000;
+inline constexpr float kGreetingBloomLift = .55f;
 
 struct SlashSegment {
     Vec from;
@@ -52,9 +55,14 @@ struct AquariumInteraction {
     bool menu_open{};
     int64_t companion_error_until{};
     int64_t prism_notice_until{};
+    int new_year{};
+    bool new_year_eve{};
+    // Seconds since the last simulation step. It smooths motion that depends only on time.
+    float step_lead{};
 };
 
 PixelRect aquarium_viewport(const BoardProfile& profile, int w, int h, const Settings& settings);
+void draw_greeting_bloom(Canvas& canvas, Pixels center, int radius, float time, uint16_t rim, uint16_t core);
 PixelRect aquarium_menu_hotzone(const BoardProfile& profile, int w, int h);
 PixelRect aquarium_clock_hotzone(const BoardProfile& profile, int w, int h);
 PixelRect prism_clock_band(const BoardProfile& profile, PixelRect viewport, const Ecosystem& ecosystem);

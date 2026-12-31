@@ -343,12 +343,13 @@ ConsoleResponse status_json(const ConsoleStatus& status, const Features& feature
     std::snprintf(json, sizeof(json),
                   R"({"version":"%s","board":"%s","capacity_used":%u,"capacity_halves":%u,"fish_count":%u,)"
                   R"("fish_limit":%u,"points":%lu,"fps":%u.%u,"heap_free":%u,"psram_free":%u,)"
-                  R"("simulated":%s,"theme":%u,"palette":[%u,%u,%u,%u,%u],)"
+                  R"("simulated":%s,"lantern_unlocked":%s,"theme":%u,"palette":[%u,%u,%u,%u,%u],)"
                   R"("rssi":%d,"signal_bars":%u,"ip":"%s","ssid":)",
                   status.version, status.board->hardware.model_name, status.capacity_used, status.board->scene.capacity_halves,
                   status.fish_count, status.board->scene.max_fish_cap, static_cast<unsigned long>(status.points),
                   status.fps_tenths / 10, status.fps_tenths % 10, status.heap_free, status.psram_free,
-                  status.simulated ? "true" : "false", status.settings.theme, palette.slots[COLOR_SLOT_PRIMARY],
+                  status.simulated ? "true" : "false", status.settings.lantern_unlocked ? "true" : "false",
+                  status.settings.theme, palette.slots[COLOR_SLOT_PRIMARY],
                   palette.slots[COLOR_SLOT_SECONDARY], palette.slots[COLOR_SLOT_ACCENT], palette.slots[COLOR_SLOT_CORAL],
                   palette.slots[COLOR_SLOT_GOLD], status.rssi, signal_bars(status.rssi), status.ip.data());
     std::string body(json);
@@ -563,6 +564,9 @@ ConsoleResponse WebConsole::enqueue(const Command& command)
         return error(409, "backup_board", "备份与当前鱼缸的板型不匹配");
     }
     if (command.action == Action::Settings) {
+        if (command.settings[0] == THEME_LANTERN_GOLD && !snapshot_.settings.lantern_unlocked) {
+            return error(409, "theme_locked", "主题尚未解锁");
+        }
         for (size_t i = 0; i < fields.size(); ++i) {
             if (command.settings[i] != no_change && !fields[i].available(features_)) {
                 return error(409, "unsupported", "当前设备不支持此设置");

@@ -11,7 +11,7 @@ import run  # noqa: E402
 
 CELL_WIDTH = 176
 CELL_HEIGHT = 96
-THEMES = 4
+THEMES = 5
 SPECIES = 12
 OUTPUT = ROOT / "src/sys/console_specimens.png"
 

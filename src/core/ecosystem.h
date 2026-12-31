@@ -228,6 +228,9 @@ struct EcosystemSave {
 
 enum class Daypart { Day, Dusk, Night };
 
+inline constexpr float kNewYearShowSeconds = 24.f;
+inline constexpr float kLanternShowSeconds = 20.f;
+
 class Ecosystem {
 public:
     using BoundaryCallback = void (*)(Fish* fish, EdgeSide side);
@@ -247,6 +250,9 @@ public:
     void knock(Vec position);
     void knock_center();
     void companion_feed();
+    void trigger_new_year_fireworks(bool lantern = false);
+    float fireworks_duration() const { return fireworks_duration_; }
+    float fireworks_remaining() const { return static_cast<float>(fireworks_until_ - elapsed_); }
     void console_feed();
     void set_companion_busy(std::optional<float> intensity) { companion_busy_ = intensity; }
     void trim(Vec from, Vec to);
@@ -473,6 +479,8 @@ private:
     float school_break_timer_{};
     float overlap_pressure_{};
     double elapsed_{};
+    float fireworks_duration_ = kNewYearShowSeconds;
+    double fireworks_until_{};
     enum class PufferCameoPhase { Arriving, Puffed, Leaving };
     PufferCameoPhase puffer_cameo_phase_{PufferCameoPhase::Arriving};
     bool cameo_active_{};

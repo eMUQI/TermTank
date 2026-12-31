@@ -427,6 +427,51 @@ struct MenuLayout {
         return wide ? scale.rect(2, 2, 636, 168) : scale.rect(6, 6, 468, 468);
     }
 
+    struct Greeting {
+        PixelRect back, title, close, card, replay, claim;
+    };
+
+    Greeting greeting() const
+    {
+        if (compact_square) {
+            return {
+                .back = {8, 8, 66, 38}, .title = {76, 8, 108, 38}, .close = {188, 8, 44, 38},
+                .card = {8, 54, 224, 108}, .replay = {8, 170, 108, 62}, .claim = {124, 170, 108, 62},
+            };
+        }
+        if (wide) {
+            return {
+                .back = {6, 4, 86, 42}, .title = {104, 4, 440, 42}, .close = {566, 4, 68, 42},
+                .card = {6, 54, 342, 112}, .replay = {358, 54, 134, 112}, .claim = {500, 54, 134, 112},
+            };
+        }
+        if (round) {
+            return {
+                .back = {104, 374, 124, 52}, .title = {136, 26, 194, 34}, .close = {238, 374, 124, 52},
+                .card = {66, 72, 334, 190}, .replay = {64, 278, 164, 78}, .claim = {238, 278, 164, 78},
+            };
+        }
+        return {
+            .back = {12, 12, 106, 66}, .title = {126, 12, 246, 66}, .close = {380, 12, 88, 66},
+            .card = {12, 92, 456, 234}, .replay = {12, 342, 222, 124}, .claim = {246, 342, 222, 124},
+        };
+    }
+
+    PixelRect unlocked_theme(unsigned index) const
+    {
+        const int i = static_cast<int>(index);
+        if (wide) {
+            return at(i < 3 ? PixelRect{296 + i * 114, 56, 109, 52} : geometry().scape.themes[i - 1]);
+        }
+        if (compact_square) {
+            return at(i == 4 ? PixelRect{8, 175, 224, 52} : PixelRect{8 + i % 2 * 116, 68 + i / 2 * 54, 108, 50});
+        }
+        if (round) {
+            return at(i == 4 ? PixelRect{98, 325, 270, 42} : PixelRect{64 + i % 2 * 172, 236 + i / 2 * 44, 166, 40});
+        }
+        return at(i == 4 ? PixelRect{12, 405, 456, 62} : PixelRect{12 + i % 2 * 234, 281 + i / 2 * 62, 222, 56});
+    }
+
     PixelRect pair_code() const
     {
         constexpr int width = 198;

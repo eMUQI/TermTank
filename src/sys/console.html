@@ -133,8 +133,8 @@ dd { margin: 0; font: .8rem var(--mono); text-align: right; overflow-wrap: anywh
   width: min(176px, 100%);
   aspect-ratio: 176 / 96;
   background: url("data:image/png;base64,__SPECIMEN_SHEET__") no-repeat;
-  background-size: 1200% 400%;
-  background-position: calc(var(--index) * 100% / 11) calc(var(--theme, 0) * 100% / 3);
+  background-size: 1200% 500%;
+  background-position: calc(var(--index) * 100% / 11) calc(var(--theme, 0) * 100% / 4);
   mix-blend-mode: screen;
 }
 .specimen-art[data-locked="true"] i { filter: grayscale(1) brightness(.75); }
@@ -470,6 +470,7 @@ const themes = [
   ['极客终端', 'Terminal', ['#39FF14', '#00E676', '#A7FF83', '#76FF03', '#CCFF90']],
   ['深海静谧', 'Deep Ocean', ['#48CAE4', '#90E0EF', '#9D4EDD', '#64DFDF', '#CAF0F8']],
   ['琥珀微光', 'Amber Retro', ['#FFB703', '#FB8500', '#FFD670', '#E85D04', '#FFEAA7']],
+  ['赤金夜宴', 'Lantern', ['#FFD166', '#FFF0D6', '#FF623E', '#FF4236', '#FFEAA7']],
 ];
 const switches = ['smart_night', 'clock_enabled', 'sonar_visible', 'prism_enabled', 'prism_mirror_h', 'prism_mirror_v'];
 const brightness = $('brightness');
@@ -627,6 +628,7 @@ for (const [index, [name, label, colors]] of themes.entries()) {
   button.type = 'button';
   button.className = 'theme';
   button.dataset.theme = index;
+  button.hidden = index === 4;
   button.setAttribute('aria-pressed', 'false');
   button.innerHTML = `<span class="swatches" aria-hidden="true">${colors.map(color =>
     `<i style="--swatch:${color}"></i>`).join('')}</span><strong>${tr(name, label)}</strong>${english ? "" : "<small>" + label + "</small>"}`;
@@ -654,6 +656,7 @@ function color565(value) {
 const twoDigits = value => String(value).padStart(2, '0');
 
 function showStatus(state) {
+  $('themes').querySelector('[data-theme="4"]').hidden = !state.lantern_unlocked;
   $('board').textContent = state.board;
   $('version').textContent = state.version;
   $('fps').textContent = `${state.fps.toFixed(1)} FPS`;

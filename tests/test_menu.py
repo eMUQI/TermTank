@@ -446,6 +446,96 @@ def check_language_setup(lib, board, geometry):
                 lib.sim_configure_storage(b"")
 
 
+def check_new_year(lib, board):
+    from control_geometry import check_hit_overlaps, inside_panel, rect
+
+    sim = HostSimulator(lib)
+
+    def food_count():
+        state = (ctypes.c_int * 6)()
+        lib.sim_console_meta(state)
+        return state[4]
+
+    def check_layout():
+        items = run.control_catalog(lib, measure_text=True)
+        targets = [(item["id"], item["hit"], rect(item["hit"])) for item in items
+                   if item["visible"] and item["enabled"] and not item["landmark"]]
+        check_hit_overlaps(sim.board(), targets)
+        for item in items:
+            if item["id"] != "layout.text" or not item["visible"]:
+                continue
+            left, top, right, bottom = rect(item["draw"])
+            x0, _, x1, _ = rect(item["hit"])
+            assert x0 <= left <= right <= x1, (sim.board()["slug"], item["label"], left, right, x0, x1)
+            assert 0 <= left <= right <= sim.meta().width and 0 <= top <= bottom <= sim.meta().height
+            assert all(inside_panel(sim.board(), x, y) for x in (left, right - 1) for y in (top, bottom - 1)), item
+
+    for language in ("zh", "en"):
+        with tempfile.TemporaryDirectory(dir=run.SIM_DIR / "build") as folder:
+            lib.sim_configure_storage(str(Path(folder).resolve()).encode())
+            try:
+                sim.init(board)
+                sim.tap(f"language.{language}")
+                sim.open_menu()
+                assert "menu.new_year" not in sim.controls()
+                sim.close_menu()
+                lib.sim_set_local_date(2027, 1, 1)
+                assert food_count() > 0
+                sim.open_menu()
+                if sim.board()["battery_supported"]:
+                    lib.sim_cycle_battery()
+                assert "◆" not in sim.controls()["menu.new_year"]["label"], "The entry must not read as a point balance"
+                check_layout()
+                sim.tap("menu.new_year")
+                check_layout()
+                assert any("2027" in item["label"] for item in run.control_catalog(lib, measure_text=True)
+                           if item["id"] == "layout.text" and item["visible"])
+                sim.tick(frames=900, dt_us=100_000)
+                night = sim.meta().brightness
+                sim.tap("new_year.replay")
+                assert not sim.meta().menu_open
+                if sim.board()["slug"].startswith("amoled"):
+                    assert night < 65, "The night schedule did not dim the panel"
+                if night < 65:
+                    sim.tick(frames=20, dt_us=100_000)
+                    assert sim.meta().brightness == 65, "Fireworks stayed at the night brightness"
+                    sim.tick(frames=300, dt_us=100_000)
+                    assert sim.meta().brightness < 65, "The night brightness did not return after the show"
+                lib.sim_reset()
+                lib.sim_set_local_date(2027, 1, 1)
+                assert food_count() == 0, "Automatic fireworks repeated after restart"
+                lib.sim_set_local_date(2027, 1, 2)
+                sim.open_menu()
+                sim.tap("menu.new_year")
+                lib.sim_set_local_date(2027, 1, 3)
+                previous_theme = sim.meta().theme
+                sim.tap("new_year.claim")
+                assert sim.meta().theme == previous_theme and "new_year.claim" not in sim.controls()
+                check_layout()
+                sim.tap("new_year.apply")
+                assert sim.meta().theme == 4 and not sim.controls()["new_year.apply"]["enabled"]
+                check_layout()
+                sim.tick(frames=60, dt_us=100_000)  # Settings are saved after a short delay.
+                lib.sim_set_local_date(2027, 1, 4)
+                assert not {"menu.new_year", "new_year.claim", "new_year.apply", "new_year.replay"} & sim.controls().keys()
+                lib.sim_reset()
+                assert sim.meta().theme == 4, "The applied gift theme was not saved"
+                sim.open_menu()
+                sim.tap("menu.tab.scape")
+                if "scape.themes" in sim.controls():
+                    sim.tap("scape.themes")
+                check_layout()
+                for index in (0, 4):
+                    sim.tap(f"scape.theme.{index}")
+                    assert sim.meta().theme == index
+                sim.close_menu()
+                lib.sim_toggle_prism()
+                lib.sim_set_local_date(2028, 1, 1)
+                assert food_count() > 0
+            finally:
+                lib.sim_configure_storage(b"")
+
+
 def main():
     parser = argparse.ArgumentParser(description="TermTank Host menu route and pressure checks")
     parser.add_argument("--stress-rounds", type=int, default=8, help="cycles through all species in both directions per board/theme")
@@ -471,6 +561,8 @@ def main():
     for entry in boards:
         board = entry["index"]
         check_language_setup(sim.lib, board, geometry)
+        if entry["slug"] in ("amoled_2.16", "amoled_1.75c", "lcd_1.54", "lcd_3.49"):
+            check_new_year(sim.lib, board)
         actions = 0
         for theme in range(THEME_COUNT):
             biology_paths(sim, board, theme)

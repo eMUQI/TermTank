@@ -14,6 +14,7 @@ typedef enum {
     THEME_TERMINAL_GREEN,
     THEME_DEEP_OCEAN,
     THEME_AMBER_RETRO,
+    THEME_LANTERN_GOLD,
     THEME_COUNT
 } ThemeId;
 
@@ -162,6 +163,34 @@ static const ThemePalette TT_THEMES[THEME_COUNT] = {
         .menu_bg          = TT_RGB565(14, 8, 4),
         .menu_card_bg     = TT_RGB565(30, 18, 8),
         .menu_card_active = TT_RGB565(255, 183, 3)
+    },
+
+    {
+        .id               = THEME_LANTERN_GOLD,
+        .name_cn          = "赤金夜宴",
+        .name_en          = "Lantern",
+        .bg_amoled        = TT_RGB565(0, 0, 0),
+        .bg_lcd_top       = TT_RGB565(40, 24, 8),
+        .bg_lcd_bottom    = TT_RGB565(136, 88, 24),
+        .scanline_tint    = TT_RGB565(24, 16, 0),
+        .slots = {
+            TT_RGB565(255, 209, 102),
+            TT_RGB565(255, 240, 214),
+            TT_RGB565(255, 98, 62),
+            TT_RGB565(255, 66, 54),
+            TT_RGB565(255, 234, 167),
+        },
+        .seaweed_base     = TT_RGB565(240, 128, 40),
+        .seaweed_tip      = TT_RGB565(255, 228, 128),
+        .sand_color       = TT_RGB565(112, 80, 40),
+        .bubble_color     = TT_RGB565(255, 226, 168),
+        .food_color       = TT_RGB565(255, 234, 167),
+        .clock_color      = TT_RGB565(255, 228, 160),
+        .hud_text         = TT_RGB565(255, 240, 212),
+        .hud_muted        = TT_RGB565(136, 100, 48),
+        .menu_bg          = TT_RGB565(16, 12, 8),
+        .menu_card_bg     = TT_RGB565(56, 36, 16),
+        .menu_card_active = TT_RGB565(255, 209, 102),
     }
 };
 

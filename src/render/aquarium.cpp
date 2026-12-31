@@ -267,11 +267,11 @@ void sonar(Canvas& canvas, int w, int h, const ThemePalette& theme, double elaps
 }
 
 void weeds(Canvas& canvas, const Ecosystem& ecosystem, const ThemePalette& theme, FontFace face,
-           bool glow, bool front, const BoardProfile& profile, Drift drift)
+           bool glow, bool front, const BoardProfile& profile, Drift drift, bool festive)
 {
     constexpr int filtered_root_segments = 2;
     const int height = Canvas::line_height(face);
-    const unsigned alpha = (front ? 242 : 255) * (ecosystem.night() ? 55 : 100) / 100;
+    const unsigned alpha = (front ? 242 : 255) * (ecosystem.night() && !festive ? 55 : 100) / 100;
     const auto plants = ecosystem.weeds();
     for (size_t index = 0; index < plants.size(); ++index) {
         const Seaweed& weed = plants[index];
@@ -428,6 +428,296 @@ void slash(Canvas& canvas, const AquariumInteraction& interaction, uint16_t colo
     }
 }
 
+namespace new_year {
+constexpr uint16_t gold = TT_RGB565(255, 204, 96);
+constexpr uint16_t amber = TT_RGB565(255, 140, 48);
+constexpr uint16_t warm_white = TT_RGB565(255, 243, 203);
+constexpr uint16_t ruby = TT_RGB565(255, 86, 103);
+constexpr float tau = 6.2831853f;
+
+float smooth(float x)
+{
+    x = std::clamp(x, 0.f, 1.f);
+    return x * x * (3.f - 2.f * x);
+}
+
+// The show is a pure function of time, so every star reads its character from a hash.
+float noise(unsigned n)
+{
+    n = (n ^ (n >> 15)) * 0x2c1b3c6du;
+    n = (n ^ (n >> 12)) * 0x297a2d39u;
+    return static_cast<float>((n ^ (n >> 15)) & 0xffff) / 65535.f;
+}
+
+// Visiting fish are drawn separately from the resident ecosystem and never enter its save. They cruise
+// in open water, then dive below the shells and watch until the show ends.
+void visitors(Canvas& canvas, PixelRect view, const Ecosystem& tank, const ThemePalette& theme,
+              FontFace face, bool glow, bool night, float t)
+{
+    struct Guest {
+        SpeciesId species;
+        float x, sweep, rate, lag, open, deep, size;
+    };
+    constexpr float school = .24f;
+    constexpr std::array guests{
+        Guest{SPECIES_SILVERFISH, .40f, .20f, school, .00f, .500f, .765f, .92f},
+        Guest{SPECIES_JELLYFISH, .80f, .02f, .31f, 1.2f, .530f, .755f, .86f},
+        Guest{SPECIES_TURTLE, .25f, .11f, .13f, .40f, .690f, .875f, .84f},
+        Guest{SPECIES_SILVERFISH, .52f, .20f, school, .16f, .535f, .795f, .80f},
+        Guest{SPECIES_SILVERFISH, .47f, .20f, school, .10f, .450f, .725f, .86f},
+        Guest{SPECIES_CRAB, .63f, .06f, .17f, 2.6f, .900f, .900f, .80f},
+        Guest{SPECIES_SILVERFISH, .35f, .20f, school, .24f, .565f, .822f, .74f},
+        Guest{SPECIES_SILVERFISH, .30f, .20f, school, .30f, .460f, .728f, .78f},
+    };
+    const float remaining = tank.fireworks_remaining();
+    const float age = tank.fireworks_duration() - remaining;
+    const float dive = remaining > 0.f ? std::min(smooth(age / 2.4f), smooth(remaining / 2.4f)) : 0.f;
+    const size_t limit = std::min(view.w, view.h) < 260 ? 6 : guests.size();
+    for (size_t i = 0; i + tank.fish().size() < limit; ++i) {
+        const auto& guest = guests[i];
+        const auto& fish = TT_SPECIES[guest.species];
+        const float phase = std::fmod(t * guest.rate - guest.lag + tau, tau);
+        const float bob = .010f * std::sin(.9f * t + 1.7f * i);
+        CreaturePose pose;
+        pose.center = {view.x + view.w * (guest.x + guest.sweep * std::sin(phase)),
+                       view.y + view.h * (std::lerp(guest.open, guest.deep, dive) + bob)};
+        pose.unit = Canvas::advance('o', face);
+        pose.size = guest.size;
+        // Jellyfish and crabs never turn. Other visitors flip as quickly as the residents do.
+        if (fish.directional) {
+            constexpr float half_turn = .15f;
+            const float to_reversal = std::abs(std::cos(phase)) / guest.rate;
+            pose.facing_right = std::cos(phase) > 0;
+            pose.squeeze = std::clamp(to_reversal / half_turn, .25f, 1.f);
+            pose.pitch = .10f * std::cos(.9f * t + 1.7f * i) + .45f * dive * (1.f - dive) * (age < remaining ? 1.f : -1.f);
+        }
+        pose.beat = t + .7f * i;
+        pose.time = t;
+        pose.seed = i * .51f;
+        pose.night = night;
+        draw_creature(canvas, guest.species, pose, {theme.slots[fish.color_slot], theme.slots[fish.accent_slot],
+                      theme.hud_text, theme.hud_text, 220, theme.sand_color}, face, glow);
+    }
+}
+
+struct Powder {
+    uint16_t hot, rim, ember;
+};
+
+// Stars leave on a sphere, brake in the water and then sink at a steady speed. Each trail joins places the
+// star has really been, so it is long while the star is fast and bends as the star starts to fall.
+void burst(Canvas& c, Point center, float radius, int stars, float age, const Powder& powder, bool willow, unsigned seed)
+{
+    const float life = willow ? 3.9f : 2.9f;
+    if (age < 0.f || age >= life) return;
+    const float drag = willow ? 1.9f : 2.8f;
+    const float sinking = radius * (willow ? .36f : .20f);
+    const float memory = willow ? .72f : .36f;
+    struct Flight {
+        float reach, drop;
+    };
+    const auto flight = [&](float t) -> Flight {
+        t = std::max(t, 0.f);
+        const float braked = (1.f - std::exp(-drag * t)) / drag;
+        return {braked * drag * radius, sinking * (t - braked)};
+    };
+    const Flight now = flight(age);
+    const Flight recent = flight(age - memory * .4f);
+    const Flight old = flight(age - memory);
+    const float tilt = tau * noise(seed * 31u + 7u);
+    const float tilt_x = std::cos(tilt);
+    const float tilt_y = std::sin(tilt);
+    const float width = std::clamp(radius / 40.f, 1.f, 2.3f);
+    const float cooling = smooth((age - .6f * life) / (.4f * life));
+    const auto tone = mix565(mix565(powder.hot, powder.rim, opacity(age / .4f)), powder.ember, opacity(cooling));
+    const auto trail_tone = mix565(powder.rim, powder.ember, opacity(.35f + .65f * cooling));
+
+    for (int i = 0; i < stars; ++i) {
+        const unsigned id = seed * 257u + i * 3u;
+        const float span = life * (.62f + .38f * noise(id));
+        if (age >= span) continue;
+        const float up = 1.f - (2.f * i + 1.f) / stars;
+        const float ring = std::sqrt(1.f - up * up);
+        const float turn = 2.3999632f * i + seed;
+        const float side = ring * std::cos(turn);
+        const float toward = ring * std::sin(turn);
+        const float push = .84f + .20f * noise(id + 1u);
+        const float weight = .8f + .4f * noise(id + 2u);
+        const Point way{(side * tilt_x - up * tilt_y) * push, (side * tilt_y + up * tilt_x) * push};
+        const auto at = [&](const Flight& f) -> Point {
+            return {center.x + way.x * f.reach, center.y + way.y * f.reach + f.drop * weight};
+        };
+        const float left = 1.f - age / span;
+        const bool crackles = left < .42f && i % 3 == 0;
+        float light = std::min(1.f, 3.2f * left) * (.84f + .16f * toward);
+        if (crackles) light *= .3f + .7f * noise(id + 97u * static_cast<unsigned>(age * 15.f));
+        // Coarse steps keep the canvas falloff cache warm.
+        const unsigned alpha = std::min(255u, (opacity(light) + 12u) / 24u * 24u);
+        if (alpha == 0) continue;
+        const Point head = at(now);
+        const Point middle = at(recent);
+        c.stroke(at(old), middle, width * .7f, trail_tone, alpha / 2);
+        c.stroke(middle, head, width, tone, alpha);
+        if (crackles && i % 2 == 0 && radius > 40.f) {
+            const Pixels whole{static_cast<int>(std::floor(head.x)), static_cast<int>(std::floor(head.y))};
+            const PixelFraction part{static_cast<uint8_t>((head.x - whole.x) * 255.f),
+                                     static_cast<uint8_t>((head.y - whole.y) * 255.f)};
+            c.centered(whole.x, whole.y - 6, i % 4 ? "+" : "*", FontFace::EcoSmall, powder.hot, alpha, false, part);
+        } else if (toward > .1f) {
+            c.dot(head, width * .9f, mix565(tone, powder.hot, 150), alpha);
+        }
+    }
+    constexpr float flash = .22f;
+    if (age < flash) {
+        const float glare = 1.f - age / flash;
+        constexpr auto glare_tone = TT_RGB565(255, 216, 150);
+        for (int layer = 6; layer > 0; --layer) {
+            c.dot(center, radius * .032f * layer, glare_tone, opacity(glare * glare * .14f));
+        }
+    }
+}
+
+// A shell climbs as one small light that slows and dims on the way up. It has no solid tail. The sparks it
+// sheds stay where they left it, drift, fall and go out one by one, even after the shell has opened.
+void climb(Canvas& c, Point from, Point to, float age, float lift, float scale, const Powder& powder, unsigned seed)
+{
+    constexpr int sparks = 26;
+    constexpr float longest = .75f;
+    if (age < 0.f || age > lift + longest) return;
+    const auto at = [&](float time) -> Point {
+        const float p = std::clamp(time / lift, 0.f, 1.f);
+        const float rest = (1.f - p) * (1.f - p);
+        return {std::lerp(from.x, to.x, p), std::lerp(to.y, from.y, rest)};
+    };
+    for (unsigned i = 0; i < sparks; ++i) {
+        const unsigned id = seed * 131u + i * 5u;
+        const float shed = lift * .94f * (i + noise(id)) / sparks;
+        const float old = age - shed;
+        const float span = longest * (.40f + .60f * noise(id + 1u));
+        if (old < 0.f || old >= span) continue;
+        const Point origin = at(shed);
+        const float left = 1.f - old / span;
+        const float glint = .55f + .45f * noise(id + 97u * static_cast<unsigned>(age * 18.f));
+        const float drift = (noise(id + 2u) - .5f) * 34.f * scale * old;
+        const float sink = (10.f * old + 46.f * old * old) * scale;
+        c.dot({origin.x + drift, origin.y + sink}, scale * (.8f + .7f * noise(id + 3u)),
+              mix565(powder.rim, powder.hot, opacity(left * .6f)), std::min(255u, (opacity(1.4f * left * glint) + 12u) / 24u * 24u));
+    }
+    if (age < lift) {
+        const float p = age / lift;
+        const float light = std::min(1.f, 8.f * p) * (1.f - .8f * smooth((p - .62f) / .38f));
+        c.dot(at(age), 1.6f * scale, mix565(powder.rim, powder.hot, 190), opacity(light), true);
+    }
+}
+
+struct Cue {
+    float opens;
+    short x, y, radius;
+    uint8_t powder;
+    bool willow;
+};
+
+// Coordinates sit on a 480 px stage. The clock keeps the band above and the fish keep the band below.
+constexpr Cue midnight_score[]{
+    {.60f, 240, 254, 106, 0, false},
+    {1.80f, 112, 268, 68, 1, false}, {2.15f, 368, 262, 72, 2, false},
+    {3.50f, 240, 246, 92, 3, false}, {4.35f, 86, 272, 52, 0, false}, {4.60f, 396, 268, 54, 1, false},
+    {5.60f, 160, 246, 76, 2, false}, {6.20f, 330, 262, 70, 0, false},
+    {7.50f, 240, 236, 104, 0, true},
+    {8.90f, 90, 268, 56, 1, false}, {9.10f, 390, 268, 56, 1, false},
+    {10.40f, 240, 256, 88, 3, false}, {11.20f, 130, 252, 64, 2, false}, {11.50f, 352, 252, 64, 1, false},
+    {13.00f, 74, 286, 44, 0, false}, {13.18f, 157, 266, 50, 2, false}, {13.36f, 240, 254, 54, 1, false},
+    {13.54f, 323, 266, 50, 2, false}, {13.72f, 406, 286, 44, 0, false},
+    {15.00f, 330, 248, 84, 3, false}, {15.60f, 146, 254, 84, 1, false},
+    {16.90f, 240, 250, 98, 2, false},
+    {18.50f, 240, 236, 110, 0, true},
+    {19.00f, 108, 252, 86, 0, true}, {19.00f, 372, 252, 86, 0, true},
+    {19.60f, 240, 266, 74, 3, false},
+};
+constexpr Cue lantern_score[]{
+    {.70f, 240, 250, 108, 0, false},
+    {1.90f, 120, 262, 76, 1, false}, {1.90f, 360, 262, 76, 1, false},
+    {3.30f, 240, 236, 104, 0, true},
+    {4.70f, 90, 268, 54, 2, false}, {4.90f, 390, 268, 54, 2, false},
+    {6.00f, 166, 250, 78, 3, false}, {6.60f, 322, 262, 72, 0, false},
+    {7.90f, 406, 284, 44, 0, false}, {8.08f, 323, 266, 50, 2, false}, {8.26f, 240, 254, 54, 1, false},
+    {8.44f, 157, 266, 50, 2, false}, {8.62f, 74, 286, 44, 0, false},
+    {10.00f, 240, 252, 102, 1, false}, {10.90f, 104, 260, 64, 2, false}, {11.10f, 376, 260, 64, 2, false},
+    {12.60f, 170, 250, 80, 0, false}, {13.00f, 310, 250, 80, 3, false},
+    {14.60f, 240, 236, 112, 0, true},
+    {15.10f, 106, 250, 88, 0, true}, {15.10f, 374, 250, 88, 0, true},
+    {15.70f, 240, 268, 74, 1, false},
+};
+
+void draw_show(Canvas& c, PixelRect view, float time, bool lantern)
+{
+    constexpr Powder midnight_powders[]{
+        {warm_white, gold, amber},
+        {warm_white, TT_RGB565(86, 244, 219), TT_RGB565(80, 160, 255)},
+        {warm_white, TT_RGB565(202, 140, 255), TT_RGB565(255, 120, 200)},
+        {warm_white, ruby, amber},
+    };
+    constexpr Powder lantern_powders[]{
+        {warm_white, gold, amber},
+        {warm_white, TT_RGB565(255, 92, 64), TT_RGB565(255, 170, 64)},
+        {warm_white, TT_RGB565(255, 232, 172), gold},
+        {warm_white, ruby, amber},
+    };
+    const float scale = std::min(view.w, view.h) / 480.f;
+    const auto score = lantern ? std::span<const Cue>(lantern_score) : std::span<const Cue>(midnight_score);
+    unsigned seed = lantern ? 101 : 1;
+    for (const auto& cue : score) {
+        ++seed;
+        const float lift = std::min(cue.opens, 1.15f);
+        const float age = time - cue.opens;
+        if (age < -lift) continue;
+        const auto& powder = (lantern ? lantern_powders : midnight_powders)[cue.powder];
+        const Point center{view.x + cue.x * view.w / 480.f, view.y + cue.y * view.h / 480.f};
+        // Shells leave from near the middle and lean outward, so the braking climb becomes an arc.
+        const float lean = view.w * (.16f * (.5f - cue.x / 480.f) + (seed % 2 ? .055f : -.055f));
+        climb(c, {center.x + lean, view.y + view.h * .88f}, center, age + lift, lift, std::max(.7f, scale), powder, seed);
+        if (age < 0.f) continue;
+        const float radius = cue.radius * scale;
+        const int stars = std::clamp(static_cast<int>(radius * .62f) + 8, 14, cue.willow ? 54 : 70);
+        burst(c, center, radius, stars, age, powder, cue.willow, seed);
+        // Large shells carry a small heart in the next color.
+        if (cue.radius > 80 && !cue.willow) {
+            const auto& heart = (lantern ? lantern_powders : midnight_powders)[(cue.powder + 3) % 4];
+            burst(c, center, radius * .46f, stars / 3, age, heart, false, seed + 50);
+        }
+    }
+}
+
+} // namespace new_year
+
+void new_year_notice(Canvas& canvas, const BoardProfile& profile, int w, int h, int year,
+                     float remaining, const ThemePalette& theme, Translation tr)
+{
+    const auto face = profile.ui.compact ? FontFace::UiSmall : FontFace::UiCompact;
+    const bool round = profile.hardware.shape == SCREEN_SHAPE_ROUND;
+    const int max_width = round ? w * 3 / 4 : w - 12;
+    char title[80];
+    std::snprintf(title, sizeof(title), tr("◆ %d 元旦快乐", "◆ %d Happy New Year"), year);
+    const auto hint = tr("上滑打开礼遇", "Swipe up for gift");
+    char line[128];
+    std::snprintf(line, sizeof(line), "%s · %s", title, hint);
+    const bool split = Canvas::measure(line, face).x + 20 > max_width;
+    const int width = 20 + (split ? std::max(Canvas::measure(title, face).x, Canvas::measure(hint, face).x)
+                                  : Canvas::measure(line, face).x);
+    const int height = Canvas::line_height(face);
+    const int bottom = round ? h * 83 / 100 : h - 8;
+    const PixelRect pill{(w - width) / 2, bottom - height * (split ? 2 : 1) - 10,
+                         width, height * (split ? 2 : 1) + 10};
+    const auto alpha = opacity(std::min(1.f, remaining));
+    constexpr auto gold = TT_RGB565(255, 209, 102);
+    canvas.round_rect(pill, pill.h / 2, mix565(theme.menu_bg, gold, 42), alpha);
+    canvas.round_outline(pill, pill.h / 2, gold, alpha);
+    canvas.centered(w / 2, pill.y + 5, split ? title : line, face, gold, alpha);
+    if (split) {
+        canvas.centered(w / 2, pill.y + 5 + height, hint, face, gold, alpha);
+    }
+}
+
 void prism_notice(Canvas& canvas, const BoardProfile& profile, int w, int h, const ThemePalette& theme,
                   bool prism, float remaining_seconds, Translation tr)
 {
@@ -532,6 +822,28 @@ PrismClockLayout prism_clock_layout(const BoardProfile& profile, PixelRect viewp
     const int x = viewport.x + (viewport.w - size.x) / 2 + shift.origin.x;
     const int y = clock_digits_y(profile, viewport) + shift.origin.y;
     return {{x, y, size.x + (shift.fraction.x != 0), size.y + (shift.fraction.y != 0)}, shift.fraction, face};
+}
+
+bool draw_new_year_clock(Canvas& canvas, PixelRect view, const ClockDisplay& clock)
+{
+    if (clock.new_year_countdown < 0 || !clock.date) return false;
+    const int seconds = clock.new_year_countdown;
+    const auto& date = *clock.date;
+    char day[20];
+    std::snprintf(day, sizeof(day), "%04d.%02d.%02d", date.year, date.month, date.day);
+    constexpr std::array times{"00:00:00", "23:59:59", "23:59:58", "23:59:57"};
+    const int x = view.x + view.w / 2;
+    const auto color = seconds ? new_year::warm_white : new_year::gold;
+    auto face = FontFace::ClockLarge;
+    for (const auto candidate : {FontFace::ClockLarge, FontFace::ClockSmall, FontFace::EcoSmall}) {
+        face = candidate;
+        if (Canvas::measure(times[seconds], face).x < view.w * 9 / 10 &&
+            Canvas::line_height(face) <= view.h / 5) break;
+    }
+    const int top = view.y + view.h * 57 / 480;
+    canvas.centered(x, top, day, FontFace::UiSmall, color);
+    canvas.centered(x, top + Canvas::line_height(FontFace::UiSmall) + 3, times[seconds], face, color);
+    return true;
 }
 
 void prism_clock(Canvas& canvas, const BoardProfile& profile, PixelRect viewport,
@@ -672,6 +984,20 @@ Pixels aquarium_cell(const BoardProfile& profile, int w, int h)
             std::max(8, (profile.scene.char_h * h + profile.ui.ref_height / 2) / profile.ui.ref_height)};
 }
 
+// A single slow burst for the greeting card, made of the same stars as the midnight show.
+void draw_greeting_bloom(Canvas& canvas, Pixels center, int radius, float time, uint16_t rim, uint16_t core)
+{
+    constexpr float cycle = kGreetingBloomLift + 3.4f;
+    if (time < 0.f) return;
+    const float age = std::fmod(time, cycle);
+    const unsigned seed = 7u + center.x + static_cast<unsigned>(time / cycle);
+    const Point middle{static_cast<float>(center.x), static_cast<float>(center.y)};
+    const new_year::Powder powder{core, rim, rim};
+    const float lean = radius * (seed % 2 ? .25f : -.25f);
+    new_year::climb(canvas, {middle.x + lean, middle.y + radius}, middle, age, kGreetingBloomLift, .8f, powder, seed);
+    new_year::burst(canvas, middle, radius, radius >= 32 ? 34 : 16, age - kGreetingBloomLift, powder, false, seed);
+}
+
 void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& features, int w, int h,
                    const Ecosystem& ecosystem, const Settings& settings,
                    const AquariumInteraction& interaction, const std::optional<ClockDisplay>& clock)
@@ -698,7 +1024,12 @@ void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& 
         plankton(canvas, ecosystem, round, theme.bubble_color);
     }
     sand(canvas, ecosystem, profile, theme, shift, face, prism);
-    weeds(canvas, ecosystem, theme, face, glow, false, profile, plant_drift);
+    const bool festive = interaction.new_year || interaction.new_year_eve;
+    weeds(canvas, ecosystem, theme, face, glow, false, profile, plant_drift, festive);
+    if (festive) {
+        new_year::visitors(canvas, viewport, ecosystem, theme, face, glow, night,
+                           static_cast<float>(ecosystem.elapsed()) + interaction.step_lead);
+    }
     for (const auto& fish : ecosystem.fish()) {
         draw_fish(canvas, ecosystem, fish, theme, face, glow, night, shift);
     }
@@ -708,10 +1039,15 @@ void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& 
     if (const auto* fish = ecosystem.cameo()) {
         draw_fish(canvas, ecosystem, *fish, theme, face, glow, night, shift, ecosystem.cameo_opacity());
     }
-    weeds(canvas, ecosystem, theme, face, glow, true, profile, plant_drift);
+    weeds(canvas, ecosystem, theme, face, glow, true, profile, plant_drift, festive);
     particles(canvas, ecosystem, theme, profile.scene.char_w / 12.f, prism, glow);
+    const float fireworks = ecosystem.fireworks_remaining();
+    if (interaction.new_year && fireworks > 0 && !interaction.menu_open) {
+        const float duration = ecosystem.fireworks_duration();
+        new_year::draw_show(canvas, viewport, duration - fireworks + interaction.step_lead, duration == kLanternShowSeconds);
+    }
     if (prism && clock && !interaction.menu_open) {
-        prism_clock(canvas, profile, viewport, theme, ecosystem, *clock);
+        if (!draw_new_year_clock(canvas, viewport, *clock)) prism_clock(canvas, profile, viewport, theme, ecosystem, *clock);
     }
     slash(canvas, interaction, theme.slots[COLOR_SLOT_PRIMARY], glow);
     canvas.full_view();
@@ -721,11 +1057,15 @@ void draw_aquarium(Canvas& canvas, const BoardProfile& profile, const Features& 
             sonar(canvas, w, h, theme, ecosystem.elapsed(), shift);
         }
         if (!interaction.menu_open) {
-            if (clock) {
+            if (clock && !draw_new_year_clock(canvas, viewport, *clock)) {
                 clock_overlay(canvas, profile, w, h, ecosystem, theme, *clock, {settings.language});
             }
             hud(canvas, profile, w, h, ecosystem, theme, interaction.hud_opacity, shift, static_cast<bool>(clock));
         }
+    }
+    const float notice = fireworks - ecosystem.fireworks_duration() + 5.f;
+    if (!prism && !interaction.menu_open && interaction.new_year && notice > 0 && fireworks > 0) {
+        new_year_notice(canvas, profile, w, h, interaction.new_year, notice, theme, {settings.language});
     }
     if (interaction.hold) {
         hold_ring(canvas, *interaction.hold, theme.slots[COLOR_SLOT_PRIMARY]);

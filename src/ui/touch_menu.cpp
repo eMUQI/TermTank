@@ -11,13 +11,14 @@
 #include "control_shape.h"
 #include "layout/compact_menu.h"
 #include "layout/menu_layout.h"
+#include "render/aquarium.h"
 #include "render/creatures.h"
 
 namespace tt {
 
 enum class TouchMenu::Action : unsigned {
     None, Close, Tab, Species, Group, Detail, Back, Archive, AddFish, RemoveFish, Unlock,
-    AddWeed, RemoveWeed, TrimWeeds, Theme, Setting, OpenPage, OpenNetwork, ChooseLanguage, ApplyZone, CancelZone
+    AddWeed, RemoveWeed, TrimWeeds, Theme, Replay, ClaimLantern, Setting, OpenPage, OpenNetwork, ChooseLanguage, ApplyZone, CancelZone
 };
 
 struct TouchMenu::Selection {
@@ -50,8 +51,10 @@ constexpr std::array species_short{
 constexpr std::array short_names_en{
     "Minnow", "Tetra", "Angel", "Manta", "Crab", "Jelly", "Turtle", "Puffer", "Seahorse", "Sub", "Eel", "Angler",
 };
-constexpr std::array themes_en{"Neon", "Terminal", "Ocean", "Amber"};
+constexpr std::array themes_en{"Neon", "Terminal", "Ocean", "Amber", "Lantern"};
 static_assert(species_short.size() == SPECIES_COUNT);
+constexpr double gift_flash_seconds = 1.2;
+constexpr uint16_t gold_ink = TT_RGB565(72, 36, 8);
 constexpr unsigned strip_slots = 3;
 constexpr unsigned strip_groups = (SPECIES_COUNT + strip_slots - 1) / strip_slots;
 constexpr int minutes_per_day = 24 * 60;
@@ -144,6 +147,7 @@ struct TouchMenu::View {
     std::optional<Pixels> start;
     std::optional<Pixels> end;
     const Translation tr{settings.language};
+    const ThemePalette& lantern = TT_THEMES[THEME_LANTERN_GOLD];
     Selection selection{};
     Selection release_selection{};
 
@@ -162,7 +166,7 @@ struct TouchMenu::View {
     {
         constexpr std::array tabs{"menu.tab.biology", "menu.tab.scape", "menu.tab.system"};
         constexpr std::array slots{"biology.slot.0", "biology.slot.1", "biology.slot.2"};
-        constexpr std::array themes{"scape.theme.0", "scape.theme.1", "scape.theme.2", "scape.theme.3"};
+        constexpr std::array themes{"scape.theme.0", "scape.theme.1", "scape.theme.2", "scape.theme.3", "scape.theme.4"};
         constexpr std::array brightness{"system.brightness.low", "system.brightness.medium",
                                         "system.brightness.high", "system.brightness.auto"};
         switch (action) {
@@ -183,6 +187,8 @@ struct TouchMenu::View {
         case Action::RemoveWeed: return "scape.weed.remove";
         case Action::AddWeed: return "scape.weed.add";
         case Action::TrimWeeds: return "scape.weed.trim";
+        case Action::Replay: return "new_year.replay";
+        case Action::ClaimLantern: return settings.lantern_unlocked ? "new_year.apply" : "new_year.claim";
         case Action::Theme: return themes[index];
         case Action::OpenPage:
             switch (static_cast<Page>(index)) {
@@ -190,6 +196,7 @@ struct TouchMenu::View {
             case Page::Biology: return "menu.tab.biology";
             case Page::Scape: return "menu.tab.scape";
             case Page::System: return "menu.tab.system";
+            case Page::NewYear: return "menu.new_year";
             case Page::Themes: return "scape.themes";
             case Page::Brightness: return "system.brightness";
             case Page::Clock: return "system.clock";
@@ -426,6 +433,148 @@ struct TouchMenu::View {
         button(apply, tr("确认", "Apply"), Action::ApplyZone, 0, 0, true);
     }
 
+    ControlPainter fitted(int width, std::string_view value) const
+    {
+        auto text = paint;
+        if (Canvas::measure(value, text.font).x > width) {
+            text.font = FontFace::UiCompact;
+        }
+        return text;
+    }
+
+    void fitted_label(PixelRect area, std::string_view value, uint16_t color) const
+    {
+        fitted(area.w, value).label(area, value, color);
+    }
+
+    // Festive controls use bright gold leaf with dark ink. Dim gold turns olive on these panels.
+    void gold_leaf(PixelRect area, int radius, bool down = false, unsigned flash = 0) const
+    {
+        if (paint.occlusion) {
+            paint.occlusion->occlude_round_rect(area, radius);
+        } else if (paint.canvas) {
+            constexpr auto shine = TT_RGB565(255, 240, 184);
+            const auto fill = down ? TT_RGB565(200, 144, 56) : mix565(TT_RGB565(240, 196, 80), shine, flash);
+            paint.canvas->round_rect(area, radius, fill);
+            paint.canvas->round_outline(area, radius, shine);
+            if (2 * radius < area.h) {
+                paint.canvas->rect({area.x + radius, area.y + area.h - 4, area.w - 2 * radius, 2}, mix565(fill, gold_ink, 72));
+            }
+        }
+    }
+
+    void new_year_entry(PixelRect reference)
+    {
+        const auto area = box.at(reference);
+        const auto title = tr("元旦 ›", "New Year ›");
+        const int radius = area.h / 2;
+        const bool down = bind(area, radius, Action::OpenPage, static_cast<unsigned>(Page::NewYear), 0, title);
+        gold_leaf(area, radius, down);
+        fitted_label(area, title, gold_ink);
+    }
+
+    // Fades from 255 to 0 after the gift is claimed or applied.
+    unsigned gift_flash() const
+    {
+        const double left = menu.gift_flash_until_ - ecosystem.elapsed();
+        const double amount = std::clamp(left / gift_flash_seconds, 0.0, 1.0);
+        return static_cast<unsigned>(255 * amount * amount);
+    }
+
+    void greeting_action(PixelRect area, bool gift)
+    {
+        const bool owned = gift && settings.lantern_unlocked;
+        const bool applied = owned && settings.theme == THEME_LANTERN_GOLD;
+        const auto label = applied ? tr("已换上", "In use") : owned ? tr("立即换上", "Use it now") :
+                           gift ? tr("收下赤金夜宴", "Get Lantern") : tr("再放一次焰火", "Replay");
+        const auto action = gift ? Action::ClaimLantern : Action::Replay;
+        const int radius = box.round ? 18 : box.radius();
+        if (applied) {
+#ifndef ESP_PLATFORM
+            inspect({area, radius}, {area, radius}, action, 0, 0, label, false);
+#endif
+            paint.box(area, false, false, radius);
+        } else {
+            const bool down = bind(area, radius, action, 0, 0, label);
+            if (gift) {
+                gold_leaf(area, radius, down, gift_flash());
+            } else {
+                paint.box(area, false, down, radius);
+            }
+        }
+        if (!box.compact_square) {
+            const PixelRect top{area.x, area.y, area.w, area.h / 2};
+            if (gift) {
+                const int height = std::min(40, top.h - 8);
+                paint.theme_swatch({center_x(top) - 12, area.y + top.h - height, 24, height}, lantern);
+            } else {
+                fitted_label(top, "+ * +", accent());
+            }
+            area.y += top.h;
+            area.h -= top.h;
+        }
+        fitted_label(inset(area, 3, 0), label, applied ? muted() : gift ? gold_ink : accent());
+    }
+
+    void greeting()
+    {
+        const auto layout = box.greeting();
+        button(box.at(layout.back), tr("‹ 返回", "‹ Back"), Action::Back);
+        button(box.at(layout.close), "×", Action::Close);
+        fitted_label(box.at(layout.title), tr("新年礼遇", "Your gift"), accent());
+        const auto card = box.at(layout.card);
+        gold_leaf(card, box.round ? 24 : 10, false, gift_flash());
+        paint.reticle_corners(inset(card, 6, 6), box.compact_square ? 6 : 10, TT_RGB565(160, 100, 32));
+        const PixelRect inner = inset(card, box.round ? 24 : 12, 6);
+        const int quarter = inner.h / 4;
+        const auto heading = box.wide ? box.at({120, 69, 218, 32}) : PixelRect{inner.x, inner.y, inner.w, quarter};
+        char title[40];
+        std::snprintf(title, sizeof(title), tr("%d 元旦快乐", "HAPPY NEW YEAR %d"), menu.new_year_);
+        auto headline = fitted(heading.w, title);
+        if (!compact() && Canvas::measure(title, FontFace::UiLarge3x).x <= heading.w) {
+            headline.font = FontFace::UiLarge3x;
+        }
+        headline.label(heading, title, gold_ink);
+        if (paint.canvas) {
+            const PixelRect art = box.wide ? box.at({14, 62, 104, 96})
+                                           : PixelRect{inner.x, inner.y + quarter, inner.w, inner.h - 2 * quarter};
+            const int radius = std::min(art.w / 2, art.h / 2) - 7;
+            const auto time = static_cast<float>(ecosystem.elapsed() - menu.greeting_since_);
+            constexpr auto cinnabar = TT_RGB565(200, 32, 24);
+            constexpr auto ember = TT_RGB565(176, 72, 16);
+            if (!box.wide) {
+                for (const int side : {-1, 1}) {
+                    draw_greeting_bloom(*paint.canvas, {center_x(art) + side * art.w * 17 / 50, center_y(art) + radius / 4},
+                                        radius * 11 / 20, time - (side < 0 ? .7f : 1.3f), ember, cinnabar);
+                }
+            }
+            draw_greeting_bloom(*paint.canvas, {center_x(art), center_y(art)}, radius, time, cinnabar, gold_ink);
+        }
+        const auto status = settings.lantern_unlocked ? tr("赤金夜宴已永久解锁", "Lantern is yours") :
+                                                        tr("1月1-3日限时领取", "Jan 1-3 · Seasonal gift");
+        const auto caption = box.wide ? box.at({120, 108, 218, 32})
+                                      : PixelRect{inner.x, inner.y + inner.h - quarter, inner.w, quarter};
+        fitted_label(caption, status, gold_ink);
+        greeting_action(box.at(layout.replay), false);
+        greeting_action(box.at(layout.claim), true);
+    }
+
+    void unlocked_themes()
+    {
+        constexpr std::array short_cn{"霓虹", "终端", "深海"};
+        for (unsigned i = 0; i < THEME_COUNT; ++i) {
+            const auto area = box.unlocked_theme(i);
+            const auto& theme = TT_THEMES[i];
+            const auto label = tr(box.wide && i < short_cn.size() ? short_cn[i] : theme.name_cn, themes_en[i]);
+            const bool down = bind(area, box.radius(), Action::Theme, i, 0, label);
+            const bool active = i == settings.theme;
+            paint.box(area, active, down, box.radius());
+            paint.theme_swatch({area.x + 7, area.y + 8, 24, area.h - 16}, theme);
+            fitted_label({area.x + 34, area.y, area.w - 38, area.h}, label,
+                         ink(down, active ? accent() : paint.theme.hud_text));
+        }
+    }
+
     void header()
     {
         const auto& layout = box.geometry().header;
@@ -458,6 +607,9 @@ struct TouchMenu::View {
                 if (menu.battery_) {
                     battery_readout(box.at({238, 24, 88, 38}));
                 }
+            } else if (!sub && menu.new_year_) {
+                new_year_entry(menu.battery_ ? PixelRect{135, 26, 100, 36} : PixelRect{150, 26, 166, 36});
+                battery_readout(box.at({238, 24, 88, 38}));
             } else if (!sub && menu.battery_) {
                 battery_readout(box.at(layout.telemetry), capacity);
             } else {
@@ -514,6 +666,15 @@ struct TouchMenu::View {
                         led(box.at(layout.sonar), Sonar, settings.sonar_visible, tr("声呐环", "Sonar"), 6, true);
                     } else if (menu.battery_) {
                         battery_readout(box.at(layout.sonar));
+                    }
+                } else if (!sub && menu.new_year_) {
+                    new_year_entry({336, 8, 120, 38});
+                    if (menu.battery_) {
+                        battery_readout(box.at({460, 4, 88, 46}));
+                    } else {
+                        char points[24];
+                        std::snprintf(points, sizeof(points), "◆ %lu", static_cast<unsigned long>(ecosystem.points()));
+                        fitted_label(box.at({460, 4, 88, 46}), points, gold());
                     }
                 } else if (menu.battery_) {
                     battery_readout(box.at(layout.telemetry), capacity);
@@ -706,8 +867,16 @@ struct TouchMenu::View {
                 ecosystem.format_fish_capacity(capacity, sizeof(capacity));
                 std::snprintf(readout, sizeof(readout), tr("缸容 %s", "Tank %s"), capacity);
                 const bool full = ecosystem.fish_capacity_for(SPECIES_SILVERFISH) != FishCapacity::Available;
-                paint.label_left(box.at(layout.points), points, gold());
-                paint.label_right(box.at(layout.capacity), readout, full ? gold() : paint.theme.hud_text);
+                if (menu.new_year_) {
+                    new_year_entry({170, 97, 140, 36});
+                    const auto left = box.at({16, 100, 148, 32});
+                    const auto right = box.at({316, 100, 148, 32});
+                    fitted(left.w, points).label_left(left, points, gold());
+                    fitted(right.w, readout).label_right(right, readout, full ? gold() : paint.theme.hud_text);
+                } else {
+                    paint.label_left(box.at(layout.points), points, gold());
+                    paint.label_right(box.at(layout.capacity), readout, full ? gold() : paint.theme.hud_text);
+                }
                 paint.box(box.at(layout.card), count != 0, false, 10);
                 paint.reticle_corners(box.at(layout.reticle), 10, mix565(paint.theme.hud_muted, accent(), 160));
             }
@@ -948,7 +1117,11 @@ struct TouchMenu::View {
             button(area, labels[i], actions[i], 0, 0, false, i == 1 ? count >= capacity : count == 0,
                    box.round ? 12 : box.radius());
         }
-        for (unsigned i = 0; i < THEME_COUNT; ++i) {
+        if (settings.lantern_unlocked) {
+            unlocked_themes();
+            return;
+        }
+        for (unsigned i = 0; i < layout.themes.size(); ++i) {
             const auto area = box.at(layout.themes[i]);
             const auto& theme = TT_THEMES[i];
             const int radius = box.round ? 12 : compact() ? 6 : 10;
@@ -1334,7 +1507,11 @@ struct TouchMenu::View {
 #ifndef ESP_PLATFORM
         landmark("menu.header", title, tr("鱼缸菜单", "Menu"));
 #endif
-        if (menu.battery_) {
+        if (menu.new_year_) {
+            new_year_entry({8, 16, 118, 38});
+            const auto right = box.at(tiles[1]);
+            battery_readout({right.x, title.y, right.w, title.h});
+        } else if (menu.battery_) {
             const auto left = box.at(tiles[0]);
             const auto right = box.at(tiles[1]);
             paint.label({left.x, title.y, left.w, title.h}, tr("鱼缸菜单", "Menu"), accent());
@@ -1544,7 +1721,11 @@ struct TouchMenu::View {
     void compact_themes()
     {
         compact_header(tr("主题", "Themes"));
-        for (unsigned i = 0; i < THEME_COUNT; ++i) {
+        if (settings.lantern_unlocked) {
+            unlocked_themes();
+            return;
+        }
+        for (unsigned i = 0; i < layout::compact_menu::tiles.size(); ++i) {
             const auto area = box.at(layout::compact_menu::tiles[i]);
             const auto& theme = TT_THEMES[i];
             const bool down = bind(area, box.radius(), Action::Theme, i, 0, tr(theme.name_cn, themes_en[i]));
@@ -1727,6 +1908,7 @@ struct TouchMenu::View {
 #endif
         switch (menu.page_) {
         case Page::LanguagePicker: language_picker(); break;
+        case Page::NewYear: greeting(); break;
         case Page::Root: compact_home(); break;
         case Page::Biology: compact_biology(); break;
         case Page::Archive: compact_archive(); break;
@@ -1768,6 +1950,10 @@ struct TouchMenu::View {
             language_picker();
             return;
         }
+        if (menu.page_ == Page::NewYear) {
+            greeting();
+            return;
+        }
         header();
         switch (menu.page_) {
         case Page::Archive: archive(); break;
@@ -1786,6 +1972,11 @@ struct TouchMenu::View {
     }
 };
 
+const ThemePalette& TouchMenu::palette(const Settings& settings) const
+{
+    return page_ == Page::NewYear ? TT_THEMES[THEME_LANTERN_GOLD] : TT_THEMES[settings.theme];
+}
+
 TouchMenu::Selection TouchMenu::view(ViewTarget target, const BoardProfile& board, int w, int h,
                                     const Ecosystem& ecosystem, const Settings& settings,
                                     std::optional<unsigned> local_minutes,
@@ -1799,7 +1990,7 @@ TouchMenu::Selection TouchMenu::view(ViewTarget target, const BoardProfile& boar
     const auto font = board.ui.compact ? FontFace::UiSmall : FontFace::UiLarge;
 #endif
     View view{*this, box, ecosystem, settings, local_minutes, network,
-              {target.canvas, TT_THEMES[settings.theme], font, pressed_pos_, target.occlusion}, start, end};
+              {target.canvas, palette(settings), font, pressed_pos_, target.occlusion}, start, end};
     view.content();
     if (box.wide && view.release_selection.action != Action::None && view.release_selection != view.selection) {
         return {};
@@ -1830,6 +2021,9 @@ void TouchMenu::begin_language_setup()
 
 void TouchMenu::open()
 {
+    if (new_year_ && page_ == Page::Root) {
+        tab_ = Tab::Biology;
+    }
     visible_ = features_.touch;
 }
 
@@ -1870,7 +2064,7 @@ void TouchMenu::draw(Canvas& canvas, const BoardProfile& board, int w, int h,
     if (!visible_) {
         return;
     }
-    const auto& theme = TT_THEMES[settings.theme];
+    const auto& theme = palette(settings);
     if (network_menu_.active()) {
         network_menu_.draw(canvas, board, w, h, theme, press_start_, pressed_pos_, features_, {settings.language});
         return;
@@ -1929,6 +2123,7 @@ void TouchMenu::close()
     cancel_press();
     release_pending_.reset();
     notice_ = nullptr;
+    gift_flash_until_ = 0;
 }
 
 void TouchMenu::release(Pixels start, Pixels end, const BoardProfile& board, int w, int h,
@@ -1956,7 +2151,7 @@ void TouchMenu::release(Pixels start, Pixels end, const BoardProfile& board, int
     }
     const ControlShape drawer{box.drawer(), box.drawer_radius()};
     const auto inside = [&](Pixels point) { return drawer.contains(point); };
-    const bool browse_species = page_ != Page::LanguagePicker &&
+    const bool browse_species = page_ != Page::NewYear && page_ != Page::LanguagePicker &&
         (box.compact_square ? page_ == Page::Biology || page_ == Page::Archive : tab_ == Tab::Biology);
     constexpr int swipe_distance = 32;
     if (browse_species && std::abs(dx) >= swipe_distance && std::abs(dx) > std::abs(dy) && inside(start)) {
@@ -2029,6 +2224,9 @@ void TouchMenu::activate(Selection selection, Ecosystem& ecosystem, Settings& se
             notice_ = nullptr;
         }
         page_ = static_cast<Page>(selection.index);
+        if (page_ == Page::NewYear) {
+            greeting_since_ = ecosystem.elapsed();
+        }
         if (compact_square) {
             release_pending_.reset();
             notice_ = nullptr;
@@ -2127,6 +2325,25 @@ void TouchMenu::activate(Selection selection, Ecosystem& ecosystem, Settings& se
         }
         ecosystem.trim_weeds(false);
         notify(tr("水草已修剪", "Trimmed"));
+        return;
+    case Action::Replay:
+        if (new_year_) {
+            ecosystem.trigger_new_year_fireworks(settings.lantern_unlocked);
+            close();
+        }
+        return;
+    case Action::ClaimLantern:
+        if (!new_year_) {
+            return;
+        }
+        if (settings.lantern_unlocked) {
+            settings.theme = THEME_LANTERN_GOLD;
+        } else {
+            settings.lantern_unlocked = true;
+        }
+        // The card's firework bursts with the flash.
+        greeting_since_ = ecosystem.elapsed() - kGreetingBloomLift;
+        gift_flash_until_ = ecosystem.elapsed() + gift_flash_seconds;
         return;
     case Action::Theme:
         settings.theme = static_cast<uint8_t>(selection.index);

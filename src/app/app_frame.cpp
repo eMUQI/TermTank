@@ -63,6 +63,7 @@ void AppFrame::begin(int64_t now, float elapsed)
         last_utc_ = utc;
     }
     refresh_display_clock();
+    refresh_date();
     before_ = settings_;
     menu_.update_network();
 }
@@ -76,7 +77,13 @@ void AppFrame::poll_touch(TouchSample touch)
                    settings_.clock_enabled && !clock_.known());
 }
 
-bool AppFrame::apply_settings()
+void AppFrame::refresh_date()
+{
+    date_ = clock_.local_date(now_, last_utc_, settings_.utc_offset_minutes);
+    menu_.set_new_year(date_ && date_->month == 1 && date_->day >= 1 && date_->day <= 3 ? date_->year : 0);
+}
+
+bool AppFrame::apply_settings(bool screen_visible)
 {
     const bool clock_changed = clock_edit_ != menu_.clock_edit_revision();
     if (clock_changed) {
@@ -92,7 +99,14 @@ bool AppFrame::apply_settings()
     refresh_display_clock();
     const unsigned minutes = local_minutes();
     const bool offset_changed = before_.utc_offset_minutes != settings_.utc_offset_minutes;
-    date_ = clock_.local_date(now_, last_utc_, settings_.utc_offset_minutes);
+    if (offset_changed || clock_changed) {
+        refresh_date();
+    }
+    if (screen_visible && !menu_.visible() && menu_.new_year() && date_->day == 1 &&
+        settings_.celebrated_year < date_->year) {
+        settings_.celebrated_year = date_->year;
+        ecosystem_.trigger_new_year_fireworks();
+    }
     if (date_) {
         ecosystem_.set_local_day(date_->local_day, offset_changed);
     }
@@ -100,7 +114,8 @@ bool AppFrame::apply_settings()
     if (!date_ && last_minutes_ >= 23 * 60 && minutes < 60) {
         ecosystem_.reset_today_feed_count();
     }
-    if (!offset_changed && settings_.clock_enabled && minutes != last_minutes_ && minutes % 60 == 0) {
+    if (!offset_changed && settings_.clock_enabled && minutes != last_minutes_ && minutes % 60 == 0 &&
+        ecosystem_.fireworks_remaining() <= 0.f) {
         ecosystem_.announce_hour();
     }
     last_minutes_ = minutes;
@@ -138,10 +153,24 @@ uint8_t AppFrame::scheduled_brightness()
     return value;
 }
 
+// Fireworks play at the daytime level, because the night schedule would hide them at midnight. A level the
+// user has fixed is already the daytime level.
+uint8_t AppFrame::show_brightness(uint8_t scheduled) const
+{
+    const float remaining = ecosystem_.fireworks_remaining();
+    if (remaining <= 0.f) {
+        return scheduled;
+    }
+    const float age = ecosystem_.fireworks_duration() - remaining;
+    const float lift = std::clamp(std::min(age / .8f, remaining / 2.5f), 0.f, 1.f);
+    const int day = brightness_for(settings_, features_, std::nullopt);
+    return static_cast<uint8_t>(scheduled + std::max(0, day - scheduled) * lift);
+}
+
 uint8_t AppFrame::brightness()
 {
     known_minutes_ = clock_.known_minutes(now_, settings_.utc_offset_minutes);
-    const auto target = scheduled_brightness();
+    const auto target = show_brightness(scheduled_brightness());
     if (!features_.smart_night || !settings_.smart_night || !known_minutes_ ||
         !menu_.visible() || before_ != settings_) {
         menu_activity_us_ = now_;
@@ -221,8 +250,19 @@ void AppFrame::prepare_display(bool clock_visible, float elapsed, int64_t compan
         ? std::optional{ClockDisplay{local_minutes(), clock_.known(), date_,
                                     settings_.ntp_enabled ? clock_sync_state(network_.status()) : ClockSyncState::Idle}}
         : std::nullopt;
+    if (display_clock_ && date_ && clock_.uses_utc() && last_utc_) {
+        const int second = static_cast<int>(last_utc_ % 60);
+        if (date_->month == 12 && date_->day == 31 && local_minutes() == 1439 && second >= 57) {
+            display_clock_->new_year_countdown = 60 - second;
+        } else if (date_->month == 1 && date_->day == 1 && local_minutes() == 0 && !second) {
+            display_clock_->new_year_countdown = 0;
+        }
+    }
     interaction_ = gestures_.interaction(now_, elapsed, menu_.visible());
     interaction_.companion_error_until = companion_error_until;
+    interaction_.new_year = menu_.new_year();
+    interaction_.new_year_eve = date_ && date_->month == 12 && date_->day == 31 && local_minutes() == 1439;
+    interaction_.step_lead = accumulator_;
     interaction_.prism_notice_until = prism_notice_until_;
     if (feed_hold) {
         const auto viewport = aquarium_viewport(board_, width_, height_, settings_);

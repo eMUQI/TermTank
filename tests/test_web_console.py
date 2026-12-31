@@ -468,6 +468,17 @@ def check_simulator():
             touch(base, "language.zh")
             token = check_pairing(base)
             check_status(base, token)
+            assert not request(base, "api/status", token=token)["lantern_unlocked"]
+            request(base, "api/settings", "POST", {"theme": 4}, expected=409, token=token)
+            request(base, "api/settings", "POST", {"theme": 2}, token=token)
+            sim_command(base, "new_year")
+            touch(base, "aquarium.menu", "menu.new_year", "new_year.claim")
+            claimed = request(base, "api/status", token=token)
+            assert claimed["lantern_unlocked"] and claimed["theme"] == 2
+            touch(base, "menu.close")
+            for theme in (0, 4):
+                request(base, "api/settings", "POST", {"theme": theme}, token=token)
+                assert request(base, "api/settings", token=token)["theme"] == theme
             values = check_settings(base, token)
             deadline = time.monotonic() + 8
             while not list(save_dir.rglob("aquarium_v6")):

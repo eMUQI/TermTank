@@ -12,6 +12,15 @@ namespace tt {
 
 class TouchMenu {
 public:
+    int new_year() const { return new_year_; }
+    void set_new_year(int year)
+    {
+        new_year_ = year;
+        if (!year && page_ == Page::NewYear) {
+            page_ = Page::Root;
+            cancel_press();
+        }
+    }
     bool visible() const { return visible_; }
     uint32_t clock_edit_revision() const { return clock_edit_revision_; }
     void begin_language_setup();
@@ -26,6 +35,7 @@ public:
     void aquarium_restored()
     {
         archive_index_ = 0;
+        gift_flash_until_ = 0;
         release_pending_.reset();
         notice_ = nullptr;
         cancel_press();
@@ -73,7 +83,7 @@ public:
 private:
     enum class Tab : unsigned { Biology, Scape, System };
     enum class Page : unsigned {
-        Root, Archive, Clock, Prism, Biology, Scape, System, Themes, Brightness, Hour, Minute, TimeZone, PrismViewport, LanguagePicker,
+        NewYear, Root, Archive, Clock, Prism, Biology, Scape, System, Themes, Brightness, Hour, Minute, TimeZone, PrismViewport, LanguagePicker,
     };
     enum class Action : unsigned;
     struct Selection;
@@ -83,6 +93,7 @@ private:
         Canvas* occlusion{};
     };
 
+    const ThemePalette& palette(const Settings& settings) const;
     Selection view(ViewTarget target, const BoardProfile& board, int w, int h, const Ecosystem& ecosystem,
                    const Settings& settings, std::optional<unsigned> local_minutes,
                    const NetworkClock& network,
@@ -90,6 +101,9 @@ private:
     void activate(Selection selection, Ecosystem& ecosystem, Settings& settings,
                   unsigned local_minutes, NetworkClock& network, bool compact_square);
 
+    int new_year_{};
+    double greeting_since_{};
+    double gift_flash_until_{};
     bool visible_{};
     bool language_setup_{};
     bool language_setup_completed_{};

@@ -29,6 +29,9 @@ struct Settings {
     uint8_t prism_brightness_level = 1;
     bool smart_night = true;
 
+    bool lantern_unlocked{};
+    uint16_t celebrated_year{};
+
     bool operator==(const Settings&) const = default;
 };
 

@@ -38,6 +38,7 @@ public:
         network_synced_ = synchronized;
     }
 
+    bool uses_utc() const { return use_utc_; }
     bool known() const { return use_utc_ ? utc() != 0 : manual_known_; }
 
     std::optional<unsigned> known_minutes(int64_t now, int offset_minutes) const
@@ -66,9 +67,22 @@ public:
 
     uint64_t utc() const
     {
+#ifndef ESP_PLATFORM
+        if (simulated_utc_) {
+            return simulated_utc_;
+        }
+#endif
         const auto seconds = utc_known_ ? static_cast<uint64_t>(std::time(nullptr)) : 0;
         return valid_wall_clock(seconds) ? seconds : 0;
     }
+
+#ifndef ESP_PLATFORM
+    void set_simulated_utc(uint64_t seconds)
+    {
+        simulated_utc_ = seconds;
+        use_utc_ = true;
+    }
+#endif
 
     unsigned local_minutes(int64_t now, int offset_minutes) const
     {
@@ -88,7 +102,7 @@ public:
             const auto midnight = static_cast<std::time_t>(day) * 86400;
             std::tm date{};
             if (gmtime_r(&midnight, &date)) {
-                date_ = ClockDate{day, date.tm_mon + 1, date.tm_mday, date.tm_wday};
+                date_ = ClockDate{day, date.tm_mon + 1, date.tm_mday, date.tm_wday, date.tm_year + 1900};
             } else {
                 date_.reset();
             }
@@ -117,6 +131,9 @@ private:
     int64_t anchor_{};
     unsigned manual_minutes_{};
     uint32_t manual_day_{};
+#ifndef ESP_PLATFORM
+    uint64_t simulated_utc_{};
+#endif
     bool network_synced_{};
     bool utc_known_{};
     bool manual_known_{};

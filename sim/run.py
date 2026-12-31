@@ -372,6 +372,8 @@ def load_library():
     lib.sim_cycle_battery.argtypes = []
     lib.sim_cycle_battery.restype = None
     lib.sim_toggle_menu.argtypes = []
+    lib.sim_set_local_date.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+    lib.sim_new_year.argtypes = []
     lib.sim_toggle_clock.argtypes = []
     lib.sim_toggle_prism.argtypes = []
     lib.sim_announce_hour.argtypes = []
@@ -472,6 +474,8 @@ class SimServer:
                 self.lib.sim_cycle_battery()
             elif name == "menu":
                 self.lib.sim_toggle_menu()
+            elif name == "new_year":
+                self.lib.sim_new_year()
             elif name == "clock":
                 self.lib.sim_toggle_clock()
             elif name == "prism":

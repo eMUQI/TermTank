@@ -380,7 +380,7 @@ void run()
                 ESP_LOGW(tag, "Failed to save language setup: %s", esp_err_to_name(result));
             }
         }
-        const bool settings_changed = app.apply_settings() || setup_completed;
+        const bool settings_changed = app.apply_settings(!buttons.screen_off()) || setup_completed;
         app.confirm_feed();
         const uint8_t target_brightness = app.brightness();
         if (features.brightness && !buttons.screen_off() && brightness != target_brightness && now >= brightness_retry_at) {
@@ -433,7 +433,7 @@ void run()
             }
         }
 
-        bool save_due = saves.update(now, ecosystem.urgent_revision(), settings_changed);
+        bool save_due = saves.update(now, ecosystem.urgent_revision(), settings_changed) || app.holiday_save_due();
 #ifdef TT_STRESS_TEST
         save_due = save_due && probe.allow_save(now);
 #endif

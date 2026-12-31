@@ -134,6 +134,18 @@ EcosystemSave migrate(const State& previous)
     return current;
 }
 
+template<typename T>
+esp_err_t save_value(nvs_handle_t handle, const char* key, T value)
+{
+    T stored{};
+    size_t size = sizeof(stored);
+    if (nvs_get_blob(handle, key, &stored, &size) == ESP_OK && size == sizeof(stored) && stored == value) {
+        return ESP_OK;
+    }
+    const auto result = nvs_set_blob(handle, key, &value, sizeof(value));
+    return result == ESP_OK ? nvs_commit(handle) : result;
+}
+
 esp_err_t snapshot_size(nvs_handle_t handle, const char* key, size_t& size)
 {
     const esp_err_t result = nvs_get_blob(handle, key, nullptr, &size);
@@ -270,6 +282,17 @@ esp_err_t Storage::load(const BoardProfile& profile, const Features& features, S
     if (result == ESP_OK && !features.prism) {
         settings.prism_enabled = false;
     }
+    uint8_t unlocked{};
+    size = sizeof(unlocked);
+    settings.lantern_unlocked = nvs_get_blob(handle_, "ny_lantern", &unlocked, &size) == ESP_OK &&
+                                size == sizeof(unlocked) && unlocked == 1;
+    uint16_t year{};
+    size = sizeof(year);
+    settings.celebrated_year = nvs_get_blob(handle_, "ny_year", &year, &size) == ESP_OK &&
+                               size == sizeof(year) ? year : 0;
+    if (settings.theme == THEME_LANTERN_GOLD && !settings.lantern_unlocked) {
+        settings.theme = profile.scene.default_theme;
+    }
     uint8_t language{};
     size = sizeof(language);
     if (nvs_get_blob(handle_, language_key, &language, &size) == ESP_OK && size == sizeof(language) &&
@@ -290,14 +313,7 @@ bool Storage::needs_language_setup() const
 
 esp_err_t Storage::save_language(Language language) const
 {
-    const auto value = static_cast<uint8_t>(language);
-    uint8_t stored{};
-    size_t size = sizeof(stored);
-    if (nvs_get_blob(handle_, language_key, &stored, &size) == ESP_OK && size == sizeof(stored) && stored == value) {
-        return ESP_OK;
-    }
-    const auto result = nvs_set_blob(handle_, language_key, &value, sizeof(value));
-    return result == ESP_OK ? nvs_commit(handle_) : result;
+    return save_value(handle_, language_key, static_cast<uint8_t>(language));
 }
 
 esp_err_t Storage::complete_language_setup(Language language) const
@@ -371,6 +387,17 @@ esp_err_t Storage::save(const Settings& settings, const EcosystemSave& ecosystem
     data.ecosystem = ecosystem;
     if (const auto result = save_language(settings.language); result != ESP_OK) {
         return result;
+    }
+    if (settings.lantern_unlocked) {
+        constexpr uint8_t unlocked = 1;
+        if (const auto result = save_value(handle_, "ny_lantern", unlocked); result != ESP_OK) {
+            return result;
+        }
+    }
+    if (settings.celebrated_year) {
+        if (const auto result = save_value(handle_, "ny_year", settings.celebrated_year); result != ESP_OK) {
+            return result;
+        }
     }
     const esp_err_t result = nvs_set_blob(handle_, save_key, &data, sizeof(data));
     return result == ESP_OK ? nvs_commit(handle_) : result;

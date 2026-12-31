@@ -8,6 +8,10 @@ MINIMUM_MM = {
     "aquarium.clock": 9.63,
     "menu.tab": 5.92,
     "menu.close": 5.16,
+    "menu.new_year": 2.92,
+    "new_year.replay": 7.16,
+    "new_year.claim": 7.16,
+    "new_year.apply": 7.16,
     "menu.back": 6.11,
     "biology.previous": 6.11,
     "biology.next": 6.11,
@@ -136,6 +140,18 @@ def signature(controls):
     )
 
 
+def check_hit_overlaps(board, touchscreen):
+    for (first, a, area_a), (second, b, area_b) in combinations(touchscreen, 2):
+        overlap = intersect(area_a, area_b)
+        if not overlaps(overlap):
+            continue
+        for y in range(overlap[1], overlap[3]):
+            for x in range(overlap[0], overlap[2]):
+                assert not (inside_panel(board, x, y) and inside_shape(a, x, y) and inside_shape(b, x, y)), (
+                    board["slug"], first, second, "overlapping hit shapes", (x, y)
+                )
+
+
 class GeometryAudit:
     def __init__(self, check_label_width=False):
         self.check_label_width = check_label_width
@@ -207,15 +223,7 @@ class GeometryAudit:
                 issue = (board["slug"], kind)
                 self.warnings[issue] = min(short_side, self.warnings.get(issue, 7.0))
 
-        for (first, a, area_a), (second, b, area_b) in combinations(touchscreen, 2):
-            overlap = intersect(area_a, area_b)
-            if not overlaps(overlap):
-                continue
-            for y in range(overlap[1], overlap[3]):
-                for x in range(overlap[0], overlap[2]):
-                    assert not (inside_panel(board, x, y) and inside_shape(a, x, y) and inside_shape(b, x, y)), (
-                        board["slug"], first, second, "overlapping hit shapes", (x, y)
-                    )
+        check_hit_overlaps(board, touchscreen)
 
     def report(self):
         assert self.checked, "Geometry walk did not measure any controls"

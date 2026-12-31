@@ -33,7 +33,12 @@ public:
 
     void begin(int64_t now, float elapsed);
     void poll_touch(TouchSample touch);
-    bool apply_settings();
+    bool apply_settings(bool screen_visible = true);
+    bool holiday_save_due() const
+    {
+        return before_.celebrated_year != settings_.celebrated_year ||
+               before_.lantern_unlocked != settings_.lantern_unlocked;
+    }
     void refresh_viewport();
     unsigned local_minutes() const { return local_minutes_; }
     std::optional<unsigned> known_minutes() const { return known_minutes_; }
@@ -55,6 +60,8 @@ public:
 
 private:
     uint8_t scheduled_brightness();
+    uint8_t show_brightness(uint8_t scheduled) const;
+    void refresh_date();
 
     const BoardProfile& board_;
     const Features& features_;

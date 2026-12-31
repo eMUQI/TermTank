@@ -494,6 +494,7 @@ struct Simulator {
     Features features{};
     std::minstd_rand console_entropy;
     int64_t now_us = 0;
+    std::optional<int64_t> simulated_epoch_us;
     uint8_t brightness = kStandardBrightness;
     std::optional<AppFrame> app;
 
@@ -580,6 +581,7 @@ struct Simulator {
         }
         network.connect_saved();
         now_us = 0;
+        simulated_epoch_us.reset();
         clock = AquariumClock{settings.clock_minutes, now_us};
         const auto vp = aquarium_viewport(p, width, height, settings);
         const auto cell = aquarium_cell(p, width, height);
@@ -619,6 +621,9 @@ struct Simulator {
         if (!provisioning.busy()) {
             network.tick(now_us, settings.ntp_enabled);
         }
+        if (simulated_epoch_us) {
+            clock.set_simulated_utc((*simulated_epoch_us + now_us) / 1'000'000);
+        }
         app->begin(now_us, elapsed);
         touch_sample = touch;
         app->poll_touch(features.touch ? board.read_touch() : TouchSample{});
@@ -635,7 +640,7 @@ struct Simulator {
         app->confirm_feed();
         companion.update(now_us, !menu.visible(), ecosystem);
         app->step_ecosystem();
-        if (storage_ready && saves.update(now_us, ecosystem.urgent_revision(), settings_changed)) {
+        if (storage_ready && (saves.update(now_us, ecosystem.urgent_revision(), settings_changed) || app->holiday_save_due())) {
             auto stored_settings = settings;
             stored_settings.clock_minutes = static_cast<uint16_t>(app->local_minutes());
             if (storage.save(stored_settings, ecosystem.save()) == ESP_OK) {
@@ -1193,6 +1198,38 @@ void sim_toggle_menu()
         s.menu.close();
     } else {
         s.menu.open();
+    }
+    s.render(0.f);
+}
+
+void sim_set_local_date(int year, unsigned month, unsigned day)
+{
+    using namespace std::chrono;
+    auto& s = tt::sim();
+    const year_month_day date{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{day}};
+    if (!date.ok() || year < 2020 || year > 2099) {
+        return;
+    }
+    const auto midnight = sys_days{date}.time_since_epoch() - minutes{s.settings.utc_offset_minutes};
+    s.simulated_epoch_us = duration_cast<microseconds>(midnight).count() - s.now_us;
+    s.step(1000, {});
+}
+
+void sim_new_year()
+{
+    auto& s = tt::sim();
+    const std::time_t local = std::time(nullptr) + s.settings.utc_offset_minutes * 60;
+    std::tm date{};
+    if (!gmtime_r(&local, &date)) {
+        return;
+    }
+    const int year = date.tm_year + 1900 + (date.tm_mon != 0);
+    s.menu.close();
+    s.settings.clock_enabled = true;
+    const bool replay = s.settings.celebrated_year >= year;
+    sim_set_local_date(year, 1, 1);
+    if (replay && !s.menu.visible()) {
+        s.ecosystem.trigger_new_year_fireworks(s.settings.lantern_unlocked);
     }
     s.render(0.f);
 }
