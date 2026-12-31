@@ -2,9 +2,14 @@ if(TT_WEB_CONSOLE)
     set(console_sources "sys/aquarium_backup.cpp" "sys/web_console.cpp" "sys/web_console_http.cpp" "sys/web_console_preview.cpp")
 endif()
 
+set(entry_source "main.cpp")
+if(TT_NEW_YEAR_FILM)
+    set(entry_source "app/new_year_film.cpp")
+endif()
+
 idf_component_register(
     SRCS
-        "main.cpp"
+        ${entry_source}
         "app/app_frame.cpp"
         ${console_sources}
         ${TT_BSP_SOURCE}
@@ -71,6 +76,10 @@ if(TT_WEB_CONSOLE)
                 "${PROJECT_DIR}/scripts/gzip_console.py" "${PROJECT_DIR}/scripts/console_page.py"
         VERBATIM)
     target_add_binary_data(${COMPONENT_LIB} "${console_gzip}" BINARY)
+endif()
+
+if(TT_NEW_YEAR_FILM)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE TT_NEW_YEAR_FILM)
 endif()
 
 if(TT_TAP_DIAGNOSTICS)

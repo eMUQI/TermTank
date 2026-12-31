@@ -55,6 +55,11 @@ if(EXISTS "${TT_BOARD_DIR}/sdkconfig.defaults")
     list(APPEND SDKCONFIG_DEFAULTS "${TT_BOARD_DIR}/sdkconfig.defaults")
 endif()
 
+option(TT_NEW_YEAR_FILM "Build the interactive New Year filming sequence for AMOLED 2.16" OFF)
+if(TT_NEW_YEAR_FILM AND NOT TT_BOARD STREQUAL "amoled_2.16")
+    message(FATAL_ERROR "The New Year filming sequence uses the AMOLED 2.16 menu layout.")
+endif()
+
 option(TT_WEB_CONSOLE "Build the local web console" ON)
 option(TT_TAP_DIAGNOSTICS "Stream accelerometer batches and top tap decisions over USB" OFF)
 option(TT_STRESS "Build the serial-driven stress probe" OFF)

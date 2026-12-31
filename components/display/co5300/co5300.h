@@ -26,6 +26,7 @@ struct Co5300Geometry {
     BoardDimensions size;
     int column_gap;
     bool rotated_scan;
+    bool mirrored = false;  // Flips the picture left to right. Only a rotated scan supports it.
 
     constexpr int damage_band_height() const { return rotated_scan ? rotated_damage_band_height : band_height; }
     constexpr size_t band_pixels() const { return size.width * band_height; }
@@ -115,14 +116,16 @@ inline size_t coalesce_windows(std::span<PixelRect> windows, size_t count, size_
         };
 
         if (geometry.rotated_scan) {
-            const int first_x = (panel_size.width - end) / tile_width;
-            const int last_x = (panel_size.width - 1 - start) / tile_width;
+            const int first_x = (geometry.mirrored ? start : panel_size.width - end) / tile_width;
+            const int last_x = (geometry.mirrored ? end - 1 : panel_size.width - 1 - start) / tile_width;
             const uint32_t band_mask = (UINT32_MAX << first_x) & (UINT32_MAX >> (31 - last_x));
             for (size_t row = 0; row < damage.size(); ++row) {
                 const uint32_t tiles = damage[row] & band_mask;
                 if (tiles != 0) {
-                    const int top = std::max(start, panel_size.width - (32 - std::countl_zero(tiles)) * tile_width);
-                    const int bottom = std::min(end, panel_size.width - std::countr_zero(tiles) * tile_width);
+                    const int left = std::countr_zero(tiles) * tile_width;
+                    const int right = (32 - std::countl_zero(tiles)) * tile_width;
+                    const int top = std::max(start, geometry.mirrored ? left : panel_size.width - right);
+                    const int bottom = std::min(end, geometry.mirrored ? right : panel_size.width - left);
                     const int column = static_cast<int>(row) * tile_height;
                     add_column({column, top, std::min(tile_height, panel_size.height - column), bottom - top});
                 }
@@ -157,10 +160,11 @@ inline void copy_window(uint16_t* staging, const uint16_t* pixels, PixelRect win
 {
     const auto panel_size = geometry.size;
     if (geometry.rotated_scan) {
-        const int logical_x = panel_size.width - window.y - 1;
+        const int logical_x = geometry.mirrored ? window.y : panel_size.width - window.y - 1;
+        const int step = geometry.mirrored ? 1 : -1;
         for (int column = 0; column < window.w; ++column) {
             const auto* source = pixels + (window.x + column) * panel_size.width + logical_x;
-            copy_swapped_pixels(staging + column, source, window.h, window.w, -1);
+            copy_swapped_pixels(staging + column, source, window.h, window.w, step);
         }
     } else {
         for (int row = 0; row < window.h; ++row) {

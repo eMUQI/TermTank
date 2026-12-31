@@ -25,7 +25,12 @@ namespace {
 constexpr char TAG[] = "termtank-board";
 constexpr const auto& hardware = active_board_profile.hardware;
 constexpr BoardDimensions panel_size{hardware.width(), hardware.height()};
-constexpr display::Co5300Geometry geometry{panel_size, 0, true};
+#ifdef TT_NEW_YEAR_FILM
+constexpr bool mirrored = true;  // The filming rig sees the panel reversed.
+#else
+constexpr bool mirrored = false;
+#endif
+constexpr display::Co5300Geometry geometry{panel_size, 0, true, mirrored};
 constexpr auto lcd_reset = GPIO_NUM_39;
 constexpr auto touch_reset = GPIO_NUM_40;
 constexpr auto feed_button = GPIO_NUM_18;
