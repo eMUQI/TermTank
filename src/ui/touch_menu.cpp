@@ -927,7 +927,12 @@ struct TouchMenu::View {
             }
             title.label_left(box.at(layout.weed_label), tr("水草", "Plants"), paint.theme.hud_text);
             paint.seaweed_meter(box.at(layout.weed_meter), percent);
-            paint.label_right(box.at(layout.weed_count), value, paint.theme.seaweed_tip);
+            auto count_label = paint;
+            const auto area = box.at(layout.weed_count);
+            if (Canvas::measure(value, count_label.font).x > area.w) {
+                count_label.font = FontFace::UiCompact;
+            }
+            count_label.label_right(area, value, paint.theme.seaweed_tip);
         } else {
             panel(box.at(layout.panel), box.wide ? 7 : 10);
             paint.label_left(box.at(layout.weed_label), tr("水草", "Plants"), paint.theme.hud_text);
